@@ -2,11 +2,17 @@
 @import "./theme/tokens.css";
 
 /* Map the shared brand tokens onto Tailwind utilities (bg-accent, text-muted, ...).
-   Colours are never written as literals in components; change branding/tokens.json. */
+   Colors are never written as literals in components; change branding/tokens.json. */
 @theme inline {
   --color-accent: var(--glint-color-accent);
   --color-accent-hover: var(--glint-color-accent-hover);
   --color-on-accent: var(--glint-color-on-accent);
+  /* The accent as a fill is the color that was picked. As text, an outline or a ring it
+     is a version of it that is readable on the theme's page (lib/appearance.ts). */
+  --text-color-accent: var(--glint-color-accent-text, var(--glint-color-accent));
+  --text-color-accent-hover: var(--glint-color-accent-text-hover, var(--glint-color-accent-hover));
+  --border-color-accent: var(--glint-color-accent-text, var(--glint-color-accent));
+  --ring-color-accent: var(--glint-color-accent-text, var(--glint-color-accent));
   --color-bg: var(--glint-color-bg);
   --color-surface: var(--glint-color-surface);
   --color-raised: var(--glint-color-raised);
@@ -22,12 +28,48 @@
   --radius-md: var(--glint-radius-md);
   --radius-lg: var(--glint-radius-lg);
 
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* One family throughout. Archivo has a width axis: text is set at normal width and
+     headings wide and heavy (see .font-display), which is where the character comes from. */
+  --font-sans: "Archivo Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  /* Monocraft: an openly licensed (OFL) face drawn after Minecraft's own. */
+  --font-pixel: "Monocraft", "Cascadia Mono", Consolas, monospace;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root {
-  color-scheme: dark;
+/* Headings, the launch button, anything that should sound like Glint. */
+@utility font-display {
+  font-family: var(--glint-font-display, var(--font-sans)), var(--font-sans);
+  font-stretch: var(--glint-font-display-stretch, 125%);
+  font-weight: var(--glint-font-display-weight, 700);
+  letter-spacing: var(--glint-font-display-tracking, -0.012em);
+}
+
+@font-face {
+  font-family: "Monocraft";
+  src: url("./assets/fonts/Monocraft.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Archivo's bold cut under a name of its own: whatever weight a label asks for, this
+   family is always bold. */
+@font-face {
+  font-family: "Archivo Bold";
+  src: url("@fontsource/archivo/files/archivo-latin-700-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Small print: captions, hints, details, labels. Set in the game's lettering unless
+   another face is chosen in Settings (see lib/appearance.ts for the faces and sizes). */
+@utility text-small {
+  font-family: var(--glint-font-small, var(--font-pixel)), var(--font-pixel);
+  font-size: var(--glint-font-small-size, 13.5px);
+  line-height: 1.45;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 html,
@@ -57,7 +99,7 @@ textarea,
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--glint-color-accent-text, var(--color-accent));
   outline-offset: 2px;
 }
 
@@ -87,4 +129,191 @@ input[type="range"] {
 }
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* ------------------------------------------------------------------ motion */
+
+/* Dialogs arrive; they don't just appear. */
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.dialog-backdrop {
+  animation: backdrop-in 140ms ease-out;
+}
+.dialog-panel {
+  animation: dialog-in 200ms var(--ease-out-quint);
+}
+/* A dialog's next screen slides in from the side it was asked for. */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--step-from, 14px));
+  }
+}
+.step-in {
+  animation: step-in 220ms var(--ease-out-quint);
+}
+.step-in.step-back {
+  --step-from: -14px;
+}
+/* The navigation bar: icons only until it is pointed at, then it opens to show names.
+   It waits a moment before opening, so a pointer just passing through doesn't set it
+   off, and closes at once. Keyboard focus and an open account menu hold it open. */
+.sidebar {
+  width: 4rem;
+  transition:
+    width 220ms var(--ease-out-quint),
+    box-shadow 220ms ease;
+}
+.sidebar-label {
+  opacity: 0;
+  translate: -8px 0;
+  transition:
+    opacity 90ms ease,
+    translate 90ms ease;
+}
+.sidebar:hover,
+.sidebar:has(:focus-visible),
+.sidebar:has([data-menu-open]) {
+  width: 13.5rem;
+  box-shadow: 12px 0 32px rgb(0 0 0 / 0.35);
+  transition:
+    width 300ms var(--ease-out-quint) 110ms,
+    box-shadow 300ms ease 110ms;
+}
+/* Names follow the bar out, each a beat after the one above it. */
+.sidebar:hover .sidebar-label,
+.sidebar:has(:focus-visible) .sidebar-label,
+.sidebar:has([data-menu-open]) .sidebar-label {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 220ms ease calc(150ms + var(--order, 0) * 16ms),
+    translate 320ms var(--ease-out-quint) calc(150ms + var(--order, 0) * 16ms);
+}
+
+/* A screenshot thumbnail fading in once it has loaded. */
+.thumb-in {
+  animation: backdrop-in 180ms ease-out;
+}
+
+/* Home's scene: the hills settle into place once, back to front, when it opens. */
+@keyframes scene-rise {
+  from {
+    translate: 0 28px;
+    opacity: 0;
+  }
+}
+.scene-rise {
+  animation: scene-rise 900ms var(--ease-out-quint) backwards;
+}
+.scene-rise-1 {
+  animation-delay: 40ms;
+}
+.scene-rise-2 {
+  animation-delay: 130ms;
+}
+.scene-rise-3 {
+  animation-delay: 220ms;
+}
+
+/* Changing the time of day (the sky switch, or the clock moving on) is a slow dissolve:
+   skies cross-fade, the hills and clouds change color, the sun or moon slides over. */
+.scene-fade {
+  transition:
+    opacity 900ms ease,
+    left 900ms var(--ease-out-quint),
+    top 900ms var(--ease-out-quint),
+    width 900ms ease,
+    height 900ms ease,
+    background-color 900ms ease,
+    box-shadow 900ms ease;
+}
+.scene path,
+.scene-clouds g {
+  transition:
+    fill 900ms ease,
+    opacity 900ms ease;
+}
+
+/* Clouds cross the sky over a few minutes; stars breathe, out of step with each other. */
+@keyframes cloud-drift {
+  from {
+    translate: -3% 0;
+  }
+  to {
+    translate: 3% 0;
+  }
+}
+.scene-clouds {
+  animation: cloud-drift 90s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+.scene-star-0 {
+  animation: twinkle 5.5s ease-in-out infinite;
+}
+.scene-star-1 {
+  animation: twinkle 7s ease-in-out 1.3s infinite;
+}
+
+/* Behind another window, or beside a running game, the sky holds still: an endless
+   animation costs processor and graphics time for as long as it runs, seen or not. */
+[data-asleep] .scene-clouds,
+[data-asleep] .scene-star-0,
+[data-asleep] .scene-star-1 {
+  animation-play-state: paused;
+}
+
+/* The launch button's progress fill, and a sheen while it has nothing to measure. */
+@keyframes sheen {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+.launch-sheen {
+  animation: sheen 1.4s ease-in-out infinite;
+}
+
+/* Animations turned off in Settings. Two things keep moving because they are how the
+   launcher says it is busy: the spinner and the launch button's sheen. */
+[data-motion="off"] *:not(.animate-spin, .launch-sheen),
+[data-motion="off"] *::before,
+[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-backdrop,
+  .dialog-panel,
+  .step-in,
+  .thumb-in,
+  .scene-rise,
+  .scene-clouds,
+  .scene-star-0,
+  .scene-star-1,
+  .launch-sheen {
+    animation: none;
+  }
+  /* The bar still opens, just without the slide. */
+  .sidebar,
+  .sidebar .sidebar-label {
+    transition: none !important;
+    translate: 0 0;
+  }
 }

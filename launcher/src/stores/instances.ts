@@ -29,13 +29,16 @@ interface InstanceStore {
   loaded: boolean;
   runs: Record<string, Run>;
   exits: Record<string, Exit>;
+  /** Old id to new, for instances whose folder was renamed since the launcher opened. */
+  moved: Record<string, string>;
   load: () => Promise<void>;
   create: (instance: NewInstance) => Promise<Instance>;
   update: (instance: Instance) => Promise<Instance>;
   remove: (id: string) => Promise<void>;
   duplicate: (id: string) => Promise<Instance>;
   /** Start the game, signing in first if nobody is. */
-  play: (id: string, offline?: boolean) => void;
+  /** `join` starts the game straight into that server. */
+  play: (id: string, offline?: boolean, join?: string) => void;
   stop: (id: string) => void;
   onState: (event: InstanceStateEvent) => void;
   onProgress: (event: InstanceProgressEvent) => void;
@@ -51,6 +54,7 @@ export const useInstances = create<InstanceStore>((set, get) => ({
   loaded: false,
   runs: {},
   exits: {},
+  moved: {},
 
   load: async () => {
     const [instances, states] = await Promise.all([ipc.listInstances(), ipc.instanceStates()]);
@@ -69,7 +73,22 @@ export const useInstances = create<InstanceStore>((set, get) => ({
 
   update: async (instance) => {
     const updated = await ipc.updateInstance(instance);
-    set({ instances: get().instances.map((i) => (i.id === updated.id ? updated : i)) });
+    set({ instances: get().instances.map((i) => (i.id === instance.id ? updated : i)) });
+    if (updated.id !== instance.id) {
+      // Renaming moved the folder, which gave the instance a new id.
+      clearLog(instance.id);
+      set({
+        exits: without(get().exits, instance.id),
+        moved: { ...get().moved, [instance.id]: updated.id },
+      });
+      try {
+        if (localStorage.getItem("glint.home.instance") === instance.id) {
+          localStorage.setItem("glint.home.instance", updated.id);
+        }
+      } catch {
+        // Home falls back to the most recently played instance.
+      }
+    }
     return updated;
   },
 
@@ -88,10 +107,10 @@ export const useInstances = create<InstanceStore>((set, get) => ({
     return copy;
   },
 
-  play: (id, offline = false) => {
+  play: (id, offline = false, join) => {
     if (get().runs[id]) return;
     if (!offline && !useAccounts.getState().active()) {
-      void useAccounts.getState().beginLogin(() => get().play(id));
+      void useAccounts.getState().beginLogin(() => get().play(id, false, join));
       return;
     }
     // Show "preparing" at once; the backend confirms with an event.
@@ -99,7 +118,7 @@ export const useInstances = create<InstanceStore>((set, get) => ({
       runs: { ...get().runs, [id]: { state: "preparing", progress: null } },
       exits: without(get().exits, id),
     });
-    ipc.launchInstance(id, offline).catch((error) => {
+    ipc.launchInstance(id, offline, join ?? null).catch((error) => {
       set({ runs: without(get().runs, id) });
       toast.error(toAppError(error).message);
     });

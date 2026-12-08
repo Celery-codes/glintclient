@@ -1,0 +1,40 @@
+{
+	"schemaVersion": 1,
+	"id": "glintclient",
+	"version": "${version}",
+	"name": "Glint Client",
+	"description": "HUD overlays, quality-of-life tweaks and an in-game menu for the Glint launcher.",
+	"authors": [
+		"Glint"
+	],
+	"contact": {
+		"sources": "https://github.com/Celery-codes/glintclient"
+	},
+	"license": "All-Rights-Reserved",
+	"icon": "assets/glintclient/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.glintclient.GlintClient"
+		]
+	},
+	"mixins": [
+		{
+			"config": "glintclient.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"recommends": {
+		"sodium": "*",
+		"lithium": "*",
+		"ferritecore": "*",
+		"immediatelyfast": "*",
+		"entityculling": "*"
+	}
+}

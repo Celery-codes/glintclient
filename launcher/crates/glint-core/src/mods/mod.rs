@@ -1,14 +1,96 @@
-//! Mod discovery and management: one model over Modrinth and CurseForge.
+//! Mod, resource pack and shader pack discovery and management: one model over
+//! Modrinth and CurseForge.
 
 pub mod curseforge;
+pub mod export;
 pub mod index;
+pub mod iris;
 pub mod manage;
+pub mod modpack;
 pub mod modrinth;
+pub mod options;
+pub mod share;
 
 use serde::{Deserialize, Serialize};
 
 /// Glint only creates Fabric instances.
 pub const LOADER: &str = "fabric";
+
+/// The kind of content being browsed or installed. Mods, resource packs and shader
+/// packs come from the same two sites and are managed the same way; this says which
+/// folder, file type and site section apply.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Kind {
+    #[default]
+    #[serde(rename = "mods")]
+    Mods,
+    #[serde(rename = "resourcepacks")]
+    ResourcePacks,
+    /// Shader packs, which the Iris mod loads.
+    #[serde(rename = "shaderpacks")]
+    Shaders,
+}
+
+impl Kind {
+    /// Folder inside the game directory.
+    pub fn dir_name(self) -> &'static str {
+        match self {
+            Kind::Mods => "mods",
+            Kind::ResourcePacks => "resourcepacks",
+            Kind::Shaders => "shaderpacks",
+        }
+    }
+
+    /// Bookkeeping file next to the game directory.
+    pub fn index_file(self) -> &'static str {
+        match self {
+            Kind::Mods => "mods.json",
+            Kind::ResourcePacks => "resourcepacks.json",
+            Kind::Shaders => "shaderpacks.json",
+        }
+    }
+
+    /// File extension (lower case, with the dot) that counts as this kind of content.
+    pub fn extension(self) -> &'static str {
+        match self {
+            Kind::Mods => ".jar",
+            Kind::ResourcePacks | Kind::Shaders => ".zip",
+        }
+    }
+
+    /// Whether an unpacked folder counts too. Iris loads a shader pack from a folder
+    /// as readily as from a zip, and people unpack them to edit them.
+    pub fn allows_folders(self) -> bool {
+        matches!(self, Kind::Shaders)
+    }
+
+    /// Whether builds are specific to a mod loader. Resource packs work on any loader.
+    pub fn uses_loader(self) -> bool {
+        matches!(self, Kind::Mods)
+    }
+
+    /// Whether required dependencies are followed. A resource pack's dependencies are
+    /// mods, which don't belong in its folder, so they are left to the user.
+    pub fn follows_dependencies(self) -> bool {
+        matches!(self, Kind::Mods)
+    }
+
+    pub fn categories(self) -> &'static [Category] {
+        match self {
+            Kind::Mods => MOD_CATEGORIES,
+            Kind::ResourcePacks => RESOURCE_PACK_CATEGORIES,
+            Kind::Shaders => SHADER_CATEGORIES,
+        }
+    }
+
+    pub fn noun(self) -> &'static str {
+        match self {
+            Kind::Mods => "mod",
+            Kind::ResourcePacks => "resource pack",
+            Kind::Shaders => "shader pack",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -28,11 +110,12 @@ pub enum ReleaseType {
 
 #[derive(Debug, Clone, Default)]
 pub struct SearchQuery {
+    pub kind: Kind,
     pub text: String,
     pub mc_version: Option<String>,
-    /// Restrict to mods for [`LOADER`].
+    /// Restrict to mods for [`LOADER`]. Ignored for resource packs.
     pub fabric_only: bool,
-    /// One of [`CATEGORIES`]' ids.
+    /// One of the kind's [`Kind::categories`] ids.
     pub category: Option<String>,
     pub page: u32,
     pub page_size: u32,
@@ -72,7 +155,7 @@ pub struct ProjectInfo {
     pub loaders: Vec<String>,
 }
 
-/// One downloadable build of a mod.
+/// One downloadable build of a mod or resource pack.
 #[derive(Debug, Clone)]
 pub struct ModFile {
     pub source: Source,
@@ -110,6 +193,22 @@ pub fn pick_file(files: &[ModFile]) -> Option<&ModFile> {
         .max_by(|a, b| a.published.cmp(&b.published))
 }
 
+/// Like [`pick_file`], preferring builds that list `mc_version`. Builds for other
+/// versions are only considered when none is marked for this one: a resource pack made
+/// for 1.21 still loads on 1.21.1, with the game's "made for an older version" note.
+pub fn pick_file_for(files: &[ModFile], mc_version: &str) -> Option<ModFile> {
+    let matching: Vec<ModFile> = files
+        .iter()
+        .filter(|f| f.game_versions.iter().any(|v| v == mc_version))
+        .cloned()
+        .collect();
+    if matching.is_empty() {
+        pick_file(files).cloned()
+    } else {
+        pick_file(&matching).cloned()
+    }
+}
+
 /// A category that exists, under different names, on both sites.
 #[derive(Debug, Clone, Serialize)]
 pub struct Category {
@@ -124,7 +223,7 @@ pub struct Category {
     pub curseforge: Option<&'static str>,
 }
 
-pub const CATEGORIES: &[Category] = &[
+pub const MOD_CATEGORIES: &[Category] = &[
     category(
         "optimization",
         "Optimization",
@@ -152,6 +251,40 @@ pub const CATEGORIES: &[Category] = &[
     ),
 ];
 
+/// Resource pack categories. Resolutions and themes exist on both sites, under
+/// different names; CurseForge has no equivalent for the rest.
+pub const RESOURCE_PACK_CATEGORIES: &[Category] = &[
+    category("16x", "16x", "16x", Some("16x")),
+    category("32x", "32x", "32x", Some("32x")),
+    category("64x", "64x", "64x", Some("64x")),
+    category("128x", "128x", "128x", Some("128x")),
+    category("256x", "256x", "256x", Some("256x")),
+    category("512x", "512x and up", "512x+", Some("512x")),
+    category("realistic", "Realistic", "realistic", Some("realistic")),
+    category("simplistic", "Simplistic", "simplistic", None),
+    category("vanilla-like", "Vanilla-like", "vanilla-like", None),
+    category("themed", "Themed", "themed", None),
+    category("utility", "Utility", "utility", None),
+    category("fonts", "Fonts", "fonts", Some("font")),
+    category("gui", "Interface", "gui", None),
+    category("modded", "Mod support", "modded", Some("mod support")),
+];
+
+/// Shader styles and how hard they are on the graphics card. These are Modrinth's;
+/// CurseForge sorts shaders differently, so it sits out of a filtered search.
+pub const SHADER_CATEGORIES: &[Category] = &[
+    category("realistic", "Realistic", "realistic", None),
+    category("semi-realistic", "Semi-realistic", "semi-realistic", None),
+    category("vanilla-like", "Vanilla-like", "vanilla-like", None),
+    category("fantasy", "Fantasy", "fantasy", None),
+    category("cartoon", "Cartoon", "cartoon", None),
+    category("potato", "Lightest on performance", "potato", None),
+    category("low", "Low performance cost", "low", None),
+    category("medium", "Medium performance cost", "medium", None),
+    category("high", "High performance cost", "high", None),
+    category("screenshot", "For screenshots", "screenshot", None),
+];
+
 const fn category(
     id: &'static str,
     label: &'static str,
@@ -166,8 +299,8 @@ const fn category(
     }
 }
 
-pub fn find_category(id: &str) -> Option<&'static Category> {
-    CATEGORIES.iter().find(|c| c.id == id)
+pub fn find_category(kind: Kind, id: &str) -> Option<&'static Category> {
+    kind.categories().iter().find(|c| c.id == id)
 }
 
 #[cfg(test)]

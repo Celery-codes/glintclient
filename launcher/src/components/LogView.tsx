@@ -33,12 +33,12 @@ export function LogView({ id }: { id: string }) {
   // After a reload the frontend has no log but the backend may: fetch what it kept.
   useEffect(() => {
     if (hasLog(id)) return;
-    let cancelled = false;
+    let canceled = false;
     void ipc.instanceLog(id).then((lines) => {
-      if (!cancelled && lines.length > 0 && !hasLog(id)) setLog(id, lines);
+      if (!canceled && lines.length > 0 && !hasLog(id)) setLog(id, lines);
     });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [id]);
 

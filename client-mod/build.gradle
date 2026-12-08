@@ -1,0 +1,215 @@
+plugins {
+	// Minecraft 26.x ships unobfuscated, so this is Loom's non-remapping plugin: there
+	// are no mappings, and the mod is written against Mojang's own names.
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = 'glintclient'
+}
+
+loom {
+	// Glint is client-only. Keeping its code in the `client` source set means it can't
+	// accidentally depend on being loaded by a dedicated server.
+	splitEnvironmentSourceSets()
+
+	mods {
+		"glintclient" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+// Glint's stand-in for OneConfig: its own small mod, bundled inside Glint's jar, so
+// mods that ask for OneConfig find something with that name and a version of its own.
+sourceSets {
+	oneconfig {
+		compileClasspath += sourceSets.client.compileClasspath
+		runtimeClasspath += sourceSets.client.runtimeClasspath
+	}
+	client {
+		compileClasspath += sourceSets.oneconfig.output
+		runtimeClasspath += sourceSets.oneconfig.output
+	}
+}
+
+loom {
+	mods {
+		"glint-oneconfig" {
+			sourceSet sourceSets.oneconfig
+		}
+	}
+}
+
+repositories {
+	// Only for the mods pulled in below; nothing else may come from here.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
+}
+
+// In-game tests: they start a real client, drive it, and save screenshots.
+// Run with `gradlew runClientGameTest`.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "glintclient-test"
+		enableGameTests = false
+		enableClientGameTests = true
+	}
+}
+
+// `gradlew runClientGameTest -Ppack=<folder of mod jars>` runs the game as the launcher
+// does (its memory and garbage collector settings) with those mods, for the pack benchmark.
+if (project.hasProperty('pack')) {
+	loom.runs.configureEach {
+		vmArgs "-Dfabric.addMods=${project.property('pack')}", "-Xms3072M", "-Xmx6144M", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC",
+				"-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M"
+	}
+}
+
+// `gradlew runClientGameTest -Pjfr=<file.jfr>` records a Java Flight Recorder profile of
+// the run (the render thread is the one named "main"), for the overhead benchmark.
+if (project.hasProperty('jfr')) {
+	loom.runs.configureEach {
+		vmArgs "-XX:StartFlightRecording=filename=${project.property('jfr')},settings=profile,dumponexit=true"
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// The performance mods Glint is meant to run alongside. They are present in the
+	// in-game test only, so a compatibility problem shows up there and not on a
+	// player's machine. They are not bundled into the mod.
+	// `-Ppack` leaves every mod of the test's own out: the pack benchmark brings its mods
+	// with -Dfabric.addMods, and the same mod twice would not load.
+	if (!project.hasProperty('pack')) {
+		gametestRuntimeOnly "maven.modrinth:sodium:${project.sodium_version}"
+		gametestRuntimeOnly "maven.modrinth:lithium:${project.lithium_version}"
+		gametestRuntimeOnly "maven.modrinth:ferrite-core:${project.ferritecore_version}"
+		gametestRuntimeOnly "maven.modrinth:immediatelyfast:${project.immediatelyfast_version}"
+		gametestRuntimeOnly "maven.modrinth:entityculling:${project.entityculling_version}"
+	}
+
+	// Iris, for checking a feature against a shader pack: `gradlew runClientGameTest -Piris`.
+	// Left out otherwise, so the usual run is the game as most players have it.
+	if (project.hasProperty('iris')) {
+		gametestRuntimeOnly "maven.modrinth:iris:${project.iris_version}"
+	}
+
+	// Remove Reloading Screen, which draws the title screen while the game is still
+	// loading: `gradlew runClientGameTest -Prrls`. Glint's screens must survive that.
+	if (project.hasProperty('rrls')) {
+		gametestRuntimeOnly "maven.modrinth:rrls:${project.rrls_version}"
+	}
+
+	// Mod Menu's API is how other mods say they have a config screen. Glint compiles
+	// against it but doesn't need it: without Mod Menu the bridge class is never loaded.
+	compileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+	if (!project.hasProperty('pack')) {
+		gametestRuntimeOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+	}
+
+	// Config libraries other mods build their settings with. Glint reads their options
+	// to draw them in its own menu. Compiled against, never required: each adapter class
+	// is only loaded when its library is installed. The in-game test loads all three and
+	// declares a small config with each, so the adapters run against the real thing.
+	for (lib in ["yacl:${project.yacl_version}", "cloth-config:${project.cloth_config_version}", "midnightlib:${project.midnightlib_version}"]) {
+		compileOnly "maven.modrinth:${lib}"
+		gametestCompileOnly "maven.modrinth:${lib}"
+		if (!project.hasProperty('pack')) {
+			gametestRuntimeOnly "maven.modrinth:${lib}"
+		}
+	}
+	gametestCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+
+	testImplementation platform('org.junit:junit-bom:5.13.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+sourceSets {
+	// Unit tests exercise client-side code (settings, layout maths) without the game.
+	test {
+		compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
+		runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
+	}
+	gametest {
+		compileClasspath += sourceSets.oneconfig.output
+		runtimeClasspath += sourceSets.oneconfig.output
+	}
+}
+
+test {
+	useJUnitPlatform()
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+
+	// The launcher and the mod share one set of colors: branding/tokens.json.
+	from(rootProject.file('../branding/tokens.json')) {
+		into 'assets/glintclient'
+	}
+}
+
+def oneconfigJar = tasks.register('oneconfigJar', Jar) {
+	archiveBaseName = 'glint-oneconfig'
+	archiveVersion = ''
+	destinationDirectory = layout.buildDirectory.dir('nested')
+	from sourceSets.oneconfig.output
+}
+
+jar {
+	from(oneconfigJar) {
+		into 'META-INF/jars'
+	}
+	// Only the built jar carries the stand-in inside it; in development it is on the
+	// classpath as a mod of its own.
+	filesMatching('fabric.mod.json') {
+		filter { String line ->
+			line.contains('"environment": "client",') ? line + '\n\t"jars": [{ "file": "META-INF/jars/glint-oneconfig.jar" }],' : line
+		}
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// Copy the built mod into one of the Glint launcher's instances (Windows):
+//   gradlew installToInstance -Pinstance=<instance id, i.e. its folder name>
+tasks.register('installToInstance', Copy) {
+	def modsDir = providers.environmentVariable('APPDATA').zip(providers.gradleProperty('instance')) { root, id ->
+		"${root}/dev.glintclient.launcher/instances/${id}/minecraft/mods".toString()
+	}
+	from tasks.named('jar')
+	into modsDir
+	// Only one version of the mod may be in the folder at a time.
+	doFirst {
+		new File(modsDir.get()).listFiles()?.findAll { it.name.startsWith('glintclient-') && it.name.endsWith('.jar') }?.each { it.delete() }
+	}
+}

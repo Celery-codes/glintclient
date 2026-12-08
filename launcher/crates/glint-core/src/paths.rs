@@ -30,6 +30,18 @@ impl Paths {
         self.root.join("meta")
     }
 
+    /// Settings the launcher and the Glint mod both read and write. The game is told
+    /// where it is at launch (`-Dglintclient.shared`).
+    pub fn shared_dir(&self) -> PathBuf {
+        self.root.join("shared")
+    }
+
+    /// Saved settings profiles, one file each. Among the shared files so the mod can
+    /// list them and switch keybinds in the game.
+    pub fn profiles_dir(&self) -> PathBuf {
+        self.shared_dir().join("profiles")
+    }
+
     pub fn libraries_dir(&self) -> PathBuf {
         self.root.join("libraries")
     }

@@ -90,6 +90,7 @@ pub async fn command(
     instance: &Instance,
     prepared: &Prepared,
     session: &Session,
+    join: Option<&str>,
 ) -> Result<LaunchCommand> {
     let game_dir = paths.instance_game_dir(&instance.id);
     let natives_dir = paths.instance_natives_dir(&instance.id);
@@ -106,5 +107,6 @@ pub async fn command(
         natives_dir: &natives_dir,
         assets_dir: &paths.assets_dir(),
         libraries_dir: &paths.libraries_dir(),
+        join,
     })
 }

@@ -2,11 +2,23 @@
 //! events. Launcher logic belongs in the core crate.
 
 pub mod auth;
+pub mod backgrounds;
+pub mod cosmetics;
+pub mod friends;
+pub mod import;
 pub mod instances;
 pub mod launch;
 pub mod meta;
+pub mod modpacks;
 pub mod mods;
+pub mod profiles;
+pub mod screenshots;
+pub mod servers;
+pub mod settings_copy;
+pub mod share;
+pub mod stats;
 pub mod system;
+pub mod worlds;
 
 pub type CmdResult<T> = Result<T, glint_core::Error>;
 

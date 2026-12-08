@@ -119,6 +119,31 @@ pub fn spawn(
     })
 }
 
+/// Start the game with nothing tying it to this process: no pipes for it to write into
+/// once the launcher has quit, and nobody waiting on it. The game still writes its own
+/// `logs/latest.log`.
+///
+/// Returns the game's process ID.
+pub fn spawn_detached(command: LaunchCommand) -> Result<u32> {
+    let mut cmd = std::process::Command::new(&command.program);
+    cmd.args(&command.args)
+        .current_dir(&command.cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.spawn().map(|child| child.id()).map_err(|e| {
+        Error::Launch(format!(
+            "couldn't start Java at {}: {e}",
+            command.program.display()
+        ))
+    })
+}
+
 async fn read_lines(pipe: impl AsyncRead + Unpin, err: bool, tx: mpsc::UnboundedSender<LogLine>) {
     let mut reader = BufReader::new(pipe);
     let mut buf = Vec::new();

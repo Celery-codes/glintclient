@@ -34,6 +34,19 @@ export function formatRelative(unixSeconds: number, now = Date.now()): string {
   return label;
 }
 
+/** "640 KB", "12.4 MB", "1.2 GB" */
+export function formatBytes(bytes: number): string {
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const digits = value >= 100 || unit === 0 ? 0 : 1;
+  return `${value.toFixed(digits).replace(/\.0$/, "")} ${units[unit]}`;
+}
+
 const STAGE_LABELS: Record<string, string> = {
   java: "Installing Java",
   libraries: "Downloading game files",

@@ -1,8 +1,14 @@
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, Copy, FolderOpen, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, FolderOpen, Save, Settings2, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { InstanceMods } from "../components/InstanceMods";
+import { ExportDialog } from "../components/ExportDialog";
+import { CopySettingsDialog } from "../components/CopySettings";
+import { SaveProfileDialog } from "../components/ProfileDialogs";
+import { InstanceContent } from "../components/InstanceContent";
+import { InstanceScreenshots } from "../components/InstanceScreenshots";
+import { InstanceServers } from "../components/InstanceServers";
+import { InstanceWorlds } from "../components/InstanceWorlds";
 import { LogView } from "../components/LogView";
 import { MemorySlider } from "../components/MemorySlider";
 import { PlayButton, RunStatus } from "../components/PlayButton";
@@ -10,12 +16,23 @@ import { Button, Dialog, Field, Input, Select } from "../components/ui";
 import { cx } from "../lib/format";
 import { ipc, toAppError, type GcPreset, type Instance } from "../lib/ipc";
 import { recommendedLoader, useGameVersions, useLoaderVersions } from "../lib/useVersions";
+import { useMods, useResourcePacks, useShaders } from "../stores/content";
 import { useInstances } from "../stores/instances";
+import { useProfiles } from "../stores/profiles";
 import { useSystem } from "../stores/system";
 import { toast } from "../stores/toasts";
 
-const TABS = ["log", "mods", "settings"] as const;
-type Tab = (typeof TABS)[number];
+const TABS = [
+  { id: "log", label: "Log" },
+  { id: "mods", label: "Mods" },
+  { id: "resourcepacks", label: "Resource packs" },
+  { id: "shaderpacks", label: "Shaders" },
+  { id: "worlds", label: "Worlds" },
+  { id: "servers", label: "Servers" },
+  { id: "screenshots", label: "Screenshots" },
+  { id: "settings", label: "Settings" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
 
 const GC_HINTS: Record<GcPreset, string> = {
   g1: "Tuned for short, steady pauses. The safe choice for almost every setup.",
@@ -27,15 +44,33 @@ export function InstanceDetail() {
   const navigate = useNavigate();
   const instance = useInstances((s) => s.instances.find((i) => i.id === id));
   const loaded = useInstances((s) => s.loaded);
+  const movedTo = useInstances((s) => s.moved[id]);
   const run = useInstances((s) => s.runs[id]);
   const offlineLaunch = useSystem((s) => s.info?.offline_launch ?? false);
   const { play, remove, duplicate } = useInstances.getState();
   // The tab lives in the URL so other pages can link straight to one.
   const [params, setParams] = useSearchParams();
-  const tab: Tab = TABS.find((t) => t === params.get("tab")) ?? "log";
+  const tab: Tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "log";
   const setTab = (next: Tab) => setParams(next === "log" ? {} : { tab: next }, { replace: true });
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [copyingSettings, setCopyingSettings] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const hasOthers = useInstances((s) => s.instances.length > 1);
+  const hasProfiles = useProfiles((s) => s.profiles.length > 0);
+  const hasSources = hasOthers || hasProfiles;
+  useEffect(() => {
+    // For whether there is anything to apply; the dialogs load the list again.
+    void useProfiles
+      .getState()
+      .load()
+      .catch(() => {});
+  }, []);
 
+  if (!instance && movedTo) {
+    // Renamed: its folder, and so its id, changed under this page.
+    return <Navigate to={`/instances/${movedTo}?${params}`} replace />;
+  }
   if (!instance) {
     // Deleted, or a stale link.
     return loaded ? <Navigate to="/instances" replace /> : null;
@@ -55,18 +90,18 @@ export function InstanceDetail() {
             icon={<ArrowLeft size={18} />}
           />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[20px] font-semibold tracking-tight">{instance.name}</h1>
-            <p className="text-[13px] text-muted">
-              Minecraft {instance.mc_version} · Fabric Loader {instance.loader_version}
+            <h1 className="font-display truncate text-[22px]">{instance.name}</h1>
+            <p className="text-small text-muted">
+              Minecraft {instance.mc_version} with Fabric Loader {instance.loader_version}
             </p>
           </div>
           <Button
             variant="ghost"
-            title="Open the instance's game folder"
+            title="Open this instance's root folder, where the game keeps everything"
             onClick={guard(() => ipc.openInstanceFolder(instance.id))}
             icon={<FolderOpen size={16} />}
           >
-            Folder
+            Instance folder
           </Button>
           {offlineLaunch && !run && (
             <Button
@@ -86,19 +121,19 @@ export function InstanceDetail() {
         <div className="flex gap-1 border-b border-border" role="tablist">
           {TABS.map((t) => (
             <button
-              key={t}
+              key={t.id}
               type="button"
               role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
               className={cx(
-                "-mb-px border-b-2 px-3 pb-2.5 font-medium capitalize transition-colors",
-                tab === t
+                "-mb-px border-b-2 px-3 pb-2.5 font-medium transition-colors",
+                tab === t.id
                   ? "border-accent text-text"
                   : "border-transparent text-muted hover:text-text",
               )}
             >
-              {t}
+              {t.label}
             </button>
           ))}
         </div>
@@ -107,13 +142,24 @@ export function InstanceDetail() {
       <div className="min-h-0 flex-1 px-8 pb-6">
         {tab === "log" ? (
           <LogView id={instance.id} />
-        ) : tab === "mods" ? (
-          <InstanceMods key={instance.id} instance={instance} running={!!run} />
+        ) : tab === "mods" || tab === "resourcepacks" || tab === "shaderpacks" ? (
+          <InstanceContent
+            key={`${instance.id}/${tab}`}
+            kind={tab}
+            instance={instance}
+            running={!!run}
+          />
+        ) : tab === "worlds" ? (
+          <InstanceWorlds key={instance.id} instance={instance} running={!!run} />
+        ) : tab === "servers" ? (
+          <InstanceServers key={instance.id} instance={instance} running={!!run} />
+        ) : tab === "screenshots" ? (
+          <InstanceScreenshots key={instance.id} instance={instance} />
         ) : (
           <div className="h-full overflow-y-auto pr-2">
             {/* Keyed so switching instances resets the form. */}
             <SettingsForm key={instance.id} instance={instance} />
-            <section className="mt-8 flex max-w-xl items-center gap-2 border-t border-border pt-5">
+            <section className="mt-8 flex max-w-xl flex-wrap items-center gap-2 border-t border-border pt-5">
               <Button
                 disabled={!!run}
                 onClick={guard(async () => {
@@ -123,6 +169,33 @@ export function InstanceDetail() {
                 icon={<Copy size={15} />}
               >
                 Duplicate
+              </Button>
+              <Button
+                disabled={!!run || !hasSources}
+                title={
+                  hasSources
+                    ? "Bring in keybinds, game settings and Glint config from a saved profile or another instance"
+                    : "There's no saved profile or other instance to apply settings from"
+                }
+                onClick={() => setCopyingSettings(true)}
+                icon={<Settings2 size={15} />}
+              >
+                Apply settings…
+              </Button>
+              <Button
+                disabled={!!run}
+                title="Save this instance's keybinds, game settings and Glint config as a profile any instance can use"
+                onClick={() => setSavingProfile(true)}
+                icon={<Save size={15} />}
+              >
+                Save as profile…
+              </Button>
+              <Button
+                title="Save this instance as a pack file that Glint and other launchers can import"
+                onClick={() => setExporting(true)}
+                icon={<Upload size={15} />}
+              >
+                Export…
               </Button>
               <Button
                 variant="danger"
@@ -136,6 +209,16 @@ export function InstanceDetail() {
           </div>
         )}
       </div>
+
+      {exporting && (
+        <ExportDialog instance={instance} running={!!run} onClose={() => setExporting(false)} />
+      )}
+      {savingProfile && (
+        <SaveProfileDialog instanceId={instance.id} onClose={() => setSavingProfile(false)} />
+      )}
+      {copyingSettings && (
+        <CopySettingsDialog instance={instance} onClose={() => setCopyingSettings(false)} />
+      )}
 
       {confirmingDelete && (
         <Dialog
@@ -159,8 +242,8 @@ export function InstanceDetail() {
           }
         >
           <p className="text-muted">
-            This permanently deletes the instance's worlds, mods, screenshots and settings. It
-            can't be undone.
+            This permanently deletes the instance's worlds, mods, screenshots and settings. It can't
+            be undone.
           </p>
         </Dialog>
       )}
@@ -194,8 +277,20 @@ function SettingsForm({ instance }: { instance: Instance }) {
   const save = async () => {
     setSaving(true);
     try {
-      setDraft(await update({ ...draft, name: draft.name.trim() }));
-      toast.success("Settings saved");
+      const saved = await update({ ...draft, name: draft.name.trim() });
+      setDraft(saved);
+      if (saved.mc_version === instance.mc_version) {
+        toast.success("Settings saved");
+      } else {
+        // What is installed was chosen for the old version: have each tab ask again.
+        for (const store of [useMods, useResourcePacks, useShaders]) {
+          store.getState().forgetCheck(instance.id);
+          store.getState().forgetCheck(saved.id);
+        }
+        toast.success(
+          `Now on Minecraft ${saved.mc_version}. Open Mods and choose "Switch to ${saved.mc_version}" to move the mods to their builds for it.`,
+        );
+      }
     } catch (e) {
       toast.error(toAppError(e).message);
     } finally {
@@ -235,14 +330,23 @@ function SettingsForm({ instance }: { instance: Instance }) {
     >
       <Field label="Name">
         {(id) => (
-          <Input id={id} value={draft.name} maxLength={60} onChange={(e) => set("name", e.target.value)} />
+          <Input
+            id={id}
+            value={draft.name}
+            maxLength={60}
+            onChange={(e) => set("name", e.target.value)}
+          />
         )}
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Minecraft version">
           {(id) => (
-            <Select id={id} value={draft.mc_version} onChange={(e) => set("mc_version", e.target.value)}>
+            <Select
+              id={id}
+              value={draft.mc_version}
+              onChange={(e) => set("mc_version", e.target.value)}
+            >
               {/* Keeps the current value selectable while the list loads. */}
               {!versions.data?.versions.some((v) => v.id === draft.mc_version) && (
                 <option value={draft.mc_version}>{draft.mc_version}</option>
@@ -288,6 +392,23 @@ function SettingsForm({ instance }: { instance: Instance }) {
           )}
         </Field>
       )}
+
+      <label className="flex items-start gap-2.5">
+        <input
+          type="checkbox"
+          checked={draft.glint_mod}
+          onChange={(e) => set("glint_mod", e.target.checked)}
+          className="mt-1 accent-accent"
+        />
+        <span className="flex flex-col gap-0.5">
+          <span className="text-small font-medium">Include the Glint client mod</span>
+          <span className="text-small leading-snug text-muted">
+            {draft.glint_mod
+              ? "Glint's HUD, menu and capes in the game. Kept up to date each time you play, along with Fabric API, which it needs."
+              : "This instance runs without Glint's HUD, menu and capes. The mod is taken out the next time you play."}
+          </span>
+        </span>
+      </label>
 
       <Field label="Garbage collector" hint={GC_HINTS[draft.gc]}>
         {(id) => (

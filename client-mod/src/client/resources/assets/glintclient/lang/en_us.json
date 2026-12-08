@@ -1,0 +1,19 @@
+{
+	"key.glintclient.menu": "Open Glint menu",
+	"key.glintclient.hitboxes": "Toggle hitboxes",
+	"key.glintclient.freecam": "Toggle freecam",
+	"key.glintclient.autoclicker": "Autoclicker",
+	"key.glintclient.fast_left_click": "Fast left click on/off",
+	"key.glintclient.fast_right_click": "Fast right click on/off",
+	"key.glintclient.sticky_click": "Sticky click (then click a button)",
+	"key.glintclient.copy_coordinates": "Copy coordinates",
+	"key.glintclient.zoom": "Zoom",
+	"key.glintclient.notes": "Notes and calculator",
+	"key.glintclient.texture_builder": "Texture Builder on/off",
+	"key.glintclient.reset_peak_speed": "Velocity: reset peak speed",
+	"key.glintclient.fullbright": "Fullbright on/off",
+	"key.glintclient.fullbright_mode": "Fullbright: switch mode",
+	"key.glintclient.sprint_mode": "Sprint: switch toggle/hold",
+	"key.glintclient.sneak_mode": "Sneak: switch toggle/hold",
+	"key.category.glintclient.glint": "Glint"
+}

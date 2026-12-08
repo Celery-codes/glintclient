@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "glint-oneconfig",
+	"version": "1.99.0",
+	"name": "OneConfig stand-in (Glint)",
+	"description": "Lets mods that only use OneConfig for their options run without it. Their options are shown in Glint's menu.",
+	"authors": [
+		"Glint"
+	],
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"provides": [
+		"oneconfigv1",
+		"oneconfig"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1"
+	},
+	"custom": {
+		"modmenu": {
+			"badges": [
+				"library"
+			],
+			"parent": "glintclient"
+		}
+	}
+}

@@ -20,6 +20,7 @@ export function PlayButton({ id, size = "md", className }: PlayButtonProps) {
         variant="primary"
         size={size}
         className={className}
+        data-sound="launch"
         onClick={(e) => {
           e.stopPropagation();
           play(id);
@@ -49,7 +50,7 @@ export function PlayButton({ id, size = "md", className }: PlayButtonProps) {
 export function RunStatus({ run }: { run: Run }) {
   if (run.state === "running") {
     return (
-      <div className="flex items-center gap-2 text-[13px] text-success">
+      <div className="flex items-center gap-2 text-small text-success">
         <span className="h-2 w-2 rounded-full bg-success" />
         Running
       </div>
@@ -59,7 +60,7 @@ export function RunStatus({ run }: { run: Run }) {
   const fraction = progress && progress.total > 0 ? progress.done / progress.total : null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <div className="flex justify-between gap-3 text-[13px] text-muted">
+      <div className="flex justify-between gap-3 text-small text-muted">
         <span className="truncate">{progress ? stageLabel(progress.stage) : "Preparing"}…</span>
         {progress && progress.total > 1 && (
           <span className="shrink-0 tabular-nums">

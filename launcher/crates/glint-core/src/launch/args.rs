@@ -57,6 +57,8 @@ pub struct LaunchContext<'a> {
     pub natives_dir: &'a Path,
     pub assets_dir: &'a Path,
     pub libraries_dir: &'a Path,
+    /// A server to go straight into once the game is up (`host` or `host:port`).
+    pub join: Option<&'a str>,
 }
 
 #[derive(Debug, Clone)]
@@ -119,7 +121,10 @@ pub fn build(ctx: &LaunchContext) -> Result<LaunchCommand> {
             ctx.version.vanilla_id()
         ))
     })?;
-    let env = launch_env(ctx.instance);
+    let join = ctx.join.filter(|server| crate::friends::valid_server(server));
+    // The version's own argument list says how to be started into a server, behind
+    // this switch (Minecraft 1.20 and later).
+    let env = launch_env(ctx.instance).with_feature("is_quick_play_multiplayer", join.is_some());
     let path = |p: &Path| p.to_string_lossy().into_owned();
     let separator = if cfg!(windows) { ";" } else { ":" };
     let classpath = ctx
@@ -159,6 +164,10 @@ pub fn build(ctx: &LaunchContext) -> Result<LaunchCommand> {
                 .map(|h| h.to_string())
                 .unwrap_or_default(),
         ),
+        (
+            "quickPlayMultiplayer",
+            join.map(str::to_string).unwrap_or_default(),
+        ),
     ]);
     let expand = |list: &[crate::meta::mojang::Argument]| -> Vec<String> {
         list.iter()
@@ -172,9 +181,28 @@ pub fn build(ctx: &LaunchContext) -> Result<LaunchCommand> {
     let mut args = jvm::memory_args(ctx.instance.memory_mb);
     args.extend(jvm::gc_args(ctx.instance.gc, ctx.java_major));
     args.extend(expand(&arguments.jvm));
+    // Where the Glint mod finds the settings it shares with the launcher (see
+    // `Paths::shared_dir`), which sits beside the libraries.
+    if let Some(root) = ctx.libraries_dir.parent() {
+        args.push(format!(
+            "-Dglintclient.shared={}",
+            path(&root.join("shared"))
+        ));
+    }
     args.extend(jvm::split_args(&ctx.instance.jvm_args));
     args.push(ctx.version.main_class.clone());
-    args.extend(drop_empty_options(expand(&arguments.game)));
+    let mut game = drop_empty_options(expand(&arguments.game));
+    // Versions from before quick play take the older pair of options instead.
+    if let Some(server) = join
+        && !game.iter().any(|arg| arg == "--quickPlayMultiplayer")
+    {
+        let (host, port) = split_address(server);
+        game.extend(["--server".to_string(), host.to_string()]);
+        if let Some(port) = port {
+            game.extend(["--port".to_string(), port.to_string()]);
+        }
+    }
+    args.extend(game);
 
     Ok(LaunchCommand {
         program: ctx.java.to_path_buf(),
@@ -183,9 +211,29 @@ pub fn build(ctx: &LaunchContext) -> Result<LaunchCommand> {
     })
 }
 
+/// `host:port` or `[v6]:port` into its halves. No port means the default one.
+fn split_address(server: &str) -> (&str, Option<u16>) {
+    match server.rsplit_once(':') {
+        // A colon inside brackets belongs to an IPv6 address, not a port.
+        Some((host, port)) if !port.contains(']') => match port.parse() {
+            Ok(port) => (host, Some(port)),
+            Err(_) => (server, None),
+        },
+        _ => (server, None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn addresses_split_into_host_and_port() {
+        assert_eq!(split_address("mc.example.net"), ("mc.example.net", None));
+        assert_eq!(split_address("mc.example.net:25570"), ("mc.example.net", Some(25570)));
+        assert_eq!(split_address("[::1]:25570"), ("[::1]", Some(25570)));
+        assert_eq!(split_address("[::1]"), ("[::1]", None));
+    }
 
     #[test]
     fn substitution() {

@@ -30,7 +30,7 @@ pub fn gc_args(gc: GcPreset, java_major: u32) -> Vec<String> {
     flags.iter().map(|f| (*f).to_string()).collect()
 }
 
-/// Split a free-form argument string on whitespace, honouring double quotes so paths
+/// Split a free-form argument string on whitespace, honoring double quotes so paths
 /// with spaces survive (`-Dfoo="C:\Program Files\x"`).
 pub fn split_args(input: &str) -> Vec<String> {
     let mut args = Vec::new();

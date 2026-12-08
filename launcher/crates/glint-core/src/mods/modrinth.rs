@@ -4,15 +4,35 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{
-    Dependency, LOADER, ModFile, ProjectInfo, ReleaseType, SearchHit, SearchPage, SearchQuery,
-    Source, find_category,
+    Dependency, Kind, LOADER, ModFile, ProjectInfo, ReleaseType, SearchHit, SearchPage,
+    SearchQuery, Source, find_category,
 };
 use crate::{Error, Result};
 
 const API: &str = "https://api.modrinth.com/v2";
 
-fn page_url(slug: &str) -> String {
-    format!("https://modrinth.com/mod/{slug}")
+/// Modrinth's name for the kind, used in search facets and page URLs.
+fn project_type(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Mods => "mod",
+        Kind::ResourcePacks => "resourcepack",
+        Kind::Shaders => "shader",
+    }
+}
+
+/// Modrinth files shader packs under the mod that loads them, as it files mods under
+/// their loader. Glint runs shaders through Iris.
+const SHADER_LOADER: &str = "iris";
+
+/// The project's page. Modrinth states the type with every hit and project, so the
+/// address is right whatever section it was found in.
+fn page_url(project_type: &str, slug: &str) -> String {
+    let section = if project_type.is_empty() {
+        "project"
+    } else {
+        project_type
+    };
+    format!("https://modrinth.com/{section}/{slug}")
 }
 
 #[derive(Deserialize)]
@@ -25,6 +45,8 @@ struct SearchResponse {
 struct Hit {
     project_id: String,
     slug: String,
+    #[serde(default)]
+    project_type: String,
     title: String,
     description: String,
     author: String,
@@ -77,6 +99,8 @@ struct VersionDependency {
 struct Project {
     id: String,
     slug: String,
+    #[serde(default)]
+    project_type: String,
     title: String,
     #[serde(default)]
     icon_url: Option<String>,
@@ -89,7 +113,7 @@ impl Version {
     fn into_file(self) -> Option<ModFile> {
         let index = self.files.iter().position(|f| f.primary).unwrap_or(0);
         let file = self.files.into_iter().nth(index)?;
-        // The version number is what users recognise ("0.6.13"); fall back to the
+        // The version number is what users recognize ("0.6.13"); fall back to the
         // display name for the rare version without one.
         let version_name = if self.version_number.is_empty() {
             self.name
@@ -129,14 +153,21 @@ impl Version {
 
 /// Modrinth filters with "facets": a list of AND-ed groups, each a list of OR-ed terms.
 fn facets(query: &SearchQuery) -> String {
-    let mut groups = vec![vec!["project_type:mod".to_string()]];
-    if query.fabric_only {
+    let mut groups = vec![vec![format!("project_type:{}", project_type(query.kind))]];
+    if query.fabric_only && query.kind.uses_loader() {
         groups.push(vec![format!("categories:{LOADER}")]);
+    }
+    if query.kind == Kind::Shaders {
+        groups.push(vec![format!("categories:{SHADER_LOADER}")]);
     }
     if let Some(version) = &query.mc_version {
         groups.push(vec![format!("versions:{version}")]);
     }
-    if let Some(category) = query.category.as_deref().and_then(find_category) {
+    if let Some(category) = query
+        .category
+        .as_deref()
+        .and_then(|id| find_category(query.kind, id))
+    {
         groups.push(vec![format!("categories:{}", category.modrinth)]);
     }
     serde_json::to_string(&groups).unwrap_or_default()
@@ -163,7 +194,7 @@ pub async fn search(client: &reqwest::Client, query: &SearchQuery) -> Result<Sea
             .into_iter()
             .map(|hit| SearchHit {
                 source: Source::Modrinth,
-                page_url: page_url(&hit.slug),
+                page_url: page_url(&hit.project_type, &hit.slug),
                 project_id: hit.project_id,
                 slug: hit.slug,
                 title: hit.title,
@@ -177,20 +208,87 @@ pub async fn search(client: &reqwest::Client, query: &SearchQuery) -> Result<Sea
     })
 }
 
-/// Builds of a project (by id or slug) for a Minecraft version on Fabric.
+/// Search modpacks made for Fabric, most relevant first.
+pub async fn search_packs(
+    client: &reqwest::Client,
+    text: &str,
+    page: u32,
+    page_size: u32,
+) -> Result<SearchPage> {
+    let facets = json!([["project_type:modpack"], [format!("categories:{LOADER}")]]).to_string();
+    let response: SearchResponse = client
+        .get(format!("{API}/search"))
+        .query(&[
+            ("query", text),
+            ("facets", &facets),
+            ("limit", &page_size.to_string()),
+            ("offset", &(page * page_size).to_string()),
+        ])
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(SearchPage {
+        total: response.total_hits,
+        hits: response
+            .hits
+            .into_iter()
+            .map(|hit| SearchHit {
+                source: Source::Modrinth,
+                page_url: page_url("modpack", &hit.slug),
+                project_id: hit.project_id,
+                slug: hit.slug,
+                title: hit.title,
+                description: hit.description,
+                author: hit.author,
+                icon_url: hit.icon_url,
+                downloads: hit.downloads,
+                downloadable: true,
+            })
+            .collect(),
+    })
+}
+
+/// The Fabric versions of a modpack (by id or slug), newest first. Each one's file is
+/// its `.mrpack`.
+pub async fn pack_versions(client: &reqwest::Client, project: &str) -> Result<Vec<ModFile>> {
+    let response = client
+        .get(format!("{API}/project/{project}/version"))
+        .query(&[("loaders", json!([LOADER]).to_string())])
+        .send()
+        .await?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(Error::NotFound(format!("Modrinth modpack {project}")));
+    }
+    let versions: Vec<Version> = response.error_for_status()?.json().await?;
+    Ok(versions
+        .into_iter()
+        .filter_map(Version::into_file)
+        .filter(|file| file.filename.to_ascii_lowercase().ends_with(".mrpack"))
+        .collect())
+}
+
+/// Builds of a project (by id or slug). Mods are filtered to this Minecraft version
+/// on Fabric; resource packs and shader packs aren't filtered by version, since one
+/// made for a neighboring version still works (see [`super::pick_file_for`]).
 pub async fn files(
     client: &reqwest::Client,
+    kind: Kind,
     project: &str,
     mc_version: &str,
 ) -> Result<Vec<ModFile>> {
-    let response = client
-        .get(format!("{API}/project/{project}/version"))
-        .query(&[
+    let mut request = client.get(format!("{API}/project/{project}/version"));
+    if kind.uses_loader() {
+        request = request.query(&[
             ("loaders", json!([LOADER]).to_string()),
             ("game_versions", json!([mc_version]).to_string()),
-        ])
-        .send()
-        .await?;
+        ]);
+    }
+    if kind == Kind::Shaders {
+        request = request.query(&[("loaders", json!([SHADER_LOADER]).to_string())]);
+    }
+    let response = request.send().await?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(Error::NotFound(format!("Modrinth project {project}")));
     }
@@ -229,7 +327,7 @@ pub async fn projects(client: &reqwest::Client, ids: &[String]) -> Result<Vec<Pr
     Ok(projects
         .into_iter()
         .map(|p| ProjectInfo {
-            page_url: page_url(&p.slug),
+            page_url: page_url(&p.project_type, &p.slug),
             project_id: p.id,
             slug: p.slug,
             title: p.title,
@@ -239,7 +337,7 @@ pub async fn projects(client: &reqwest::Client, ids: &[String]) -> Result<Vec<Pr
         .collect())
 }
 
-/// Recognise jar files by SHA-1, e.g. mods the user copied in by hand. Returns the
+/// Recognize jar files by SHA-1, e.g. mods the user copied in by hand. Returns the
 /// matching build for each hash Modrinth knows.
 pub async fn identify(
     client: &reqwest::Client,
@@ -340,5 +438,35 @@ mod tests {
             r#"[["project_type:mod"],["categories:fabric"],["versions:26.3"],["categories:optimization"]]"#
         );
         assert_eq!(facets(&SearchQuery::default()), r#"[["project_type:mod"]]"#);
+
+        // Resource packs: no loader facet even if asked, and their own categories.
+        let packs = SearchQuery {
+            kind: Kind::ResourcePacks,
+            fabric_only: true,
+            category: Some("512x".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            facets(&packs),
+            r#"[["project_type:resourcepack"],["categories:512x+"]]"#
+        );
+
+        // Shader packs: only ones Iris can load.
+        let shaders = SearchQuery {
+            kind: Kind::Shaders,
+            fabric_only: true,
+            mc_version: Some("26.3".into()),
+            category: Some("potato".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            facets(&shaders),
+            r#"[["project_type:shader"],["categories:iris"],["versions:26.3"],["categories:potato"]]"#
+        );
+        assert_eq!(
+            page_url("resourcepack", "faithful-32x"),
+            "https://modrinth.com/resourcepack/faithful-32x"
+        );
+        assert_eq!(page_url("", "x"), "https://modrinth.com/project/x");
     }
 }

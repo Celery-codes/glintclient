@@ -1,0 +1,32 @@
+{
+  "capes": [
+    {
+      "id": "glint",
+      "name": "Glint",
+      "frames": 12,
+      "frame_ms": 150,
+      "file": "capes/glint.png"
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "frames": 16,
+      "frame_ms": 100,
+      "file": "capes/ember.png"
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "frames": 16,
+      "frame_ms": 120,
+      "file": "capes/aurora.png"
+    },
+    {
+      "id": "slate",
+      "name": "Slate",
+      "frames": 1,
+      "frame_ms": 0,
+      "file": "capes/slate.png"
+    }
+  ]
+}

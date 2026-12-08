@@ -44,8 +44,11 @@ fn instance() -> Instance {
         width: None,
         height: None,
         mods: vec![],
+        modpack: None,
         created_at: 0,
         last_played: None,
+        icon: None,
+        glint_mod: true,
     }
 }
 
@@ -132,9 +135,12 @@ fn builds_the_launch_command() {
         natives_dir: "inst/natives".as_ref(),
         assets_dir: "assets".as_ref(),
         libraries_dir: "libraries".as_ref(),
+        join: None,
     })
     .unwrap();
     let args = &command.args;
+    // Not asked to join a server, so the game opens on its title screen.
+    assert!(!args.iter().any(|a| a.starts_with("--quickPlay")));
     let position = |needle: &str| {
         args.iter()
             .position(|a| a == needle)
@@ -170,6 +176,9 @@ fn builds_the_launch_command() {
     assert_eq!(value_of("--gameDir"), "inst/minecraft");
     assert_eq!(value_of("--versionType"), "release");
     assert!(args.iter().any(|a| a == "-Dminecraft.launcher.brand=Glint"));
+    // The Glint mod is told where the settings it shares with the launcher are: beside
+    // the libraries folder.
+    assert!(args.iter().any(|a| a == "-Dglintclient.shared=shared"));
     assert!(
         args.iter()
             .any(|a| a.starts_with("-Djava.library.path=inst/natives"))
@@ -201,9 +210,13 @@ fn custom_resolution_adds_window_size() {
         natives_dir: "n".as_ref(),
         assets_dir: "a".as_ref(),
         libraries_dir: "l".as_ref(),
+        join: Some("mc.example.net:25570"),
     })
     .unwrap();
     let args = command.args;
+    let join = args.iter().position(|a| a == "--quickPlayMultiplayer").unwrap();
+    assert_eq!(args[join + 1], "mc.example.net:25570");
+    assert!(!args.iter().any(|a| a == "--server" || a == "--quickPlaySingleplayer"));
     let width = args.iter().position(|a| a == "--width").unwrap();
     assert_eq!(args[width + 1], "1280");
     let height = args.iter().position(|a| a == "--height").unwrap();

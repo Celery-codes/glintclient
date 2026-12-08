@@ -3,12 +3,13 @@ use std::collections::HashSet;
 use glint_core::{
     Error,
     config::Config,
+    glintmod,
     instance::{self, Instance},
     mods::{
-        CATEGORIES, Category, SearchHit, SearchPage, SearchQuery, Source,
+        Category, Kind, SearchHit, SearchPage, SearchQuery, Source,
         curseforge::CurseForge,
         index::{self, InstalledMod},
-        manage::{self, Context, InstallOutcome, ModUpdate},
+        manage::{self, AddOutcome, Context, InstallOutcome, UpdateCheck},
         modrinth,
     },
 };
@@ -22,6 +23,7 @@ const PAGE_SIZE: u32 = 20;
 
 #[derive(Deserialize)]
 pub struct SearchRequest {
+    kind: Kind,
     text: String,
     /// `all`, `modrinth` or `curseforge`.
     source: String,
@@ -42,13 +44,39 @@ pub struct SearchResponse {
 }
 
 #[tauri::command]
-pub fn mod_categories() -> Vec<Category> {
-    CATEGORIES.to_vec()
+pub fn mod_categories(kind: Kind) -> Vec<Category> {
+    kind.categories().to_vec()
+}
+
+/// A project's name and icon, for a list that knows its projects by slug only.
+#[derive(Serialize)]
+pub struct ProjectBrief {
+    slug: String,
+    title: String,
+    icon_url: Option<String>,
+}
+
+/// Names and icons of Modrinth projects, asked for by slug: what a preset's mod list
+/// shows. Slugs Modrinth doesn't know are absent from the answer.
+#[tauri::command]
+pub async fn project_briefs(
+    state: State<'_, AppState>,
+    slugs: Vec<String>,
+) -> CmdResult<Vec<ProjectBrief>> {
+    let projects = modrinth::projects(&state.client, &slugs).await?;
+    Ok(projects
+        .into_iter()
+        .map(|p| ProjectBrief {
+            slug: p.slug,
+            title: p.title,
+            icon_url: p.icon_url,
+        })
+        .collect())
 }
 
 /// Alternate the two result lists, dropping CurseForge entries for mods Modrinth
 /// already returned. Modrinth is preferred because its downloads are never blocked.
-fn merge(modrinth: Vec<SearchHit>, curseforge: Vec<SearchHit>) -> Vec<SearchHit> {
+pub(super) fn merge(modrinth: Vec<SearchHit>, curseforge: Vec<SearchHit>) -> Vec<SearchHit> {
     let on_modrinth: HashSet<String> = modrinth.iter().map(|h| h.slug.to_lowercase()).collect();
     let mut curseforge = curseforge
         .into_iter()
@@ -70,6 +98,7 @@ pub async fn search_mods(
     let config = Config::load(&state.paths).await?;
     let api_key = config.curseforge_api_key().map(|key| key.value);
     let query = SearchQuery {
+        kind: request.kind,
         text: request.text.trim().to_string(),
         mc_version: request.mc_version.filter(|v| !v.is_empty()),
         fabric_only: request.fabric_only,
@@ -143,16 +172,18 @@ pub async fn search_mods(
     })
 }
 
-/// The instance and settings a mod operation needs, loaded once per command.
+/// The instance and settings a content operation needs, loaded once per command.
 struct Loaded {
     instance: Instance,
+    kind: Kind,
     curseforge_key: Option<String>,
 }
 
 impl Loaded {
-    async fn new(state: &AppState, id: &str) -> CmdResult<Self> {
+    async fn new(state: &AppState, id: &str, kind: Kind) -> CmdResult<Self> {
         Ok(Self {
             instance: instance::get(&state.paths, id).await?,
+            kind,
             curseforge_key: Config::load(&state.paths)
                 .await?
                 .curseforge_api_key()
@@ -165,31 +196,63 @@ impl Loaded {
             client: &state.client,
             paths: &state.paths,
             instance: &self.instance,
+            kind: self.kind,
             curseforge_key: self.curseforge_key.as_deref(),
         }
     }
+}
+
+/// "change the mods of" / "change the resource packs of", for [`ensure_idle`].
+fn change_action(kind: Kind) -> String {
+    format!("change the {}s of", kind.noun())
 }
 
 #[tauri::command]
 pub async fn list_instance_mods(
     state: State<'_, AppState>,
     id: String,
+    kind: Kind,
 ) -> CmdResult<Vec<InstalledMod>> {
     let instance = instance::get(&state.paths, &id).await?;
     let _guard = state.mods_lock.lock().await;
-    index::scan(&state.paths, &instance.id).await
+    index::scan(&state.paths, &instance.id, kind).await
 }
 
 #[tauri::command]
 pub async fn install_mod(
     state: State<'_, AppState>,
     id: String,
+    kind: Kind,
     source: Source,
     project: String,
 ) -> CmdResult<InstallOutcome> {
-    let loaded = Loaded::new(&state, &id).await?;
+    let loaded = Loaded::new(&state, &id, kind).await?;
     let _guard = state.mods_lock.lock().await;
     loaded.context(&state).install(source, &project).await
+}
+
+/// Whether the Glint mod has a build for a Minecraft version. Instances on a version
+/// without one run without the mod.
+#[tauri::command]
+pub async fn glint_mod_support(
+    state: State<'_, AppState>,
+    mc_version: String,
+) -> CmdResult<glintmod::Support> {
+    glintmod::support(&state.client, &state.paths, &mc_version).await
+}
+
+/// Copy files the user picked on disk into the instance's folder for this kind.
+#[tauri::command]
+pub async fn add_content_files(
+    state: State<'_, AppState>,
+    id: String,
+    kind: Kind,
+    paths: Vec<String>,
+) -> CmdResult<AddOutcome> {
+    let instance = instance::get(&state.paths, &id).await?;
+    let sources: Vec<std::path::PathBuf> = paths.into_iter().map(Into::into).collect();
+    let _guard = state.mods_lock.lock().await;
+    manage::add_files(&state.paths, &instance.id, kind, &sources).await
 }
 
 /// Install the mods the instance's preset lists that aren't there yet.
@@ -198,7 +261,7 @@ pub async fn install_preset_mods(
     state: State<'_, AppState>,
     id: String,
 ) -> CmdResult<InstallOutcome> {
-    let loaded = Loaded::new(&state, &id).await?;
+    let loaded = Loaded::new(&state, &id, Kind::Mods).await?;
     let _guard = state.mods_lock.lock().await;
     loaded
         .context(&state)
@@ -206,33 +269,62 @@ pub async fn install_preset_mods(
         .await
 }
 
+/// Install the shader packs of the preset an instance was made from. Run once, when
+/// the instance is created; nothing for an instance with no preset.
+#[tauri::command]
+pub async fn install_preset_shaders(
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<InstallOutcome> {
+    let loaded = Loaded::new(&state, &id, Kind::Shaders).await?;
+    let shaders = loaded
+        .instance
+        .preset
+        .as_deref()
+        .and_then(instance::preset)
+        .map(|preset| preset.shaders)
+        .unwrap_or_default();
+    if shaders.is_empty() {
+        return Ok(InstallOutcome::default());
+    }
+    let _guard = state.mods_lock.lock().await;
+    loaded.context(&state).install_many(&shaders).await
+}
+
 #[tauri::command]
 pub async fn set_mod_enabled(
     state: State<'_, AppState>,
     id: String,
+    kind: Kind,
     filename: String,
     enabled: bool,
 ) -> CmdResult<InstalledMod> {
-    ensure_idle(&state, &id, "change the mods of")?;
+    ensure_idle(&state, &id, &change_action(kind))?;
     let instance = instance::get(&state.paths, &id).await?;
     let _guard = state.mods_lock.lock().await;
-    manage::set_enabled(&state.paths, &instance.id, &filename, enabled).await
+    manage::set_enabled(&state.paths, &instance.id, kind, &filename, enabled).await
 }
 
 #[tauri::command]
-pub async fn remove_mod(state: State<'_, AppState>, id: String, filename: String) -> CmdResult<()> {
-    ensure_idle(&state, &id, "change the mods of")?;
+pub async fn remove_mod(
+    state: State<'_, AppState>,
+    id: String,
+    kind: Kind,
+    filename: String,
+) -> CmdResult<()> {
+    ensure_idle(&state, &id, &change_action(kind))?;
     let instance = instance::get(&state.paths, &id).await?;
     let _guard = state.mods_lock.lock().await;
-    manage::remove(&state.paths, &instance.id, &filename).await
+    manage::remove(&state.paths, &instance.id, kind, &filename).await
 }
 
 #[tauri::command]
 pub async fn check_mod_updates(
     state: State<'_, AppState>,
     id: String,
-) -> CmdResult<Vec<ModUpdate>> {
-    let loaded = Loaded::new(&state, &id).await?;
+    kind: Kind,
+) -> CmdResult<UpdateCheck> {
+    let loaded = Loaded::new(&state, &id, kind).await?;
     let _guard = state.mods_lock.lock().await;
     loaded.context(&state).check_updates().await
 }
@@ -241,10 +333,11 @@ pub async fn check_mod_updates(
 pub async fn update_mod(
     state: State<'_, AppState>,
     id: String,
+    kind: Kind,
     filename: String,
 ) -> CmdResult<InstalledMod> {
-    ensure_idle(&state, &id, "change the mods of")?;
-    let loaded = Loaded::new(&state, &id).await?;
+    ensure_idle(&state, &id, &change_action(kind))?;
+    let loaded = Loaded::new(&state, &id, kind).await?;
     let _guard = state.mods_lock.lock().await;
     loaded.context(&state).update(&filename).await
 }

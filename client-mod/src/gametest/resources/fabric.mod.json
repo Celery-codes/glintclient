@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "glintclient-test",
+	"version": "1.0.0",
+	"name": "Glint Client tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"dev.glintclient.test.GlintClientGameTest"
+		],
+		"modmenu": [
+			"dev.glintclient.test.TestModMenu"
+		]
+	},
+	"depends": {
+		"glintclient": "*"
+	}
+}

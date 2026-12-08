@@ -1,0 +1,17 @@
+{
+  "name": "glint-capes",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Glint's cape service: the cape catalog and which cape each player wears.",
+  "scripts": {
+    "capes": "python scripts/make-capes.py",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "devDependencies": {
+    "@vercel/blob": "^1.1.1"
+  }
+}

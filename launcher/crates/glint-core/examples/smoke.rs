@@ -46,9 +46,10 @@ async fn main() -> glint_core::Result<()> {
         None => {
             let new = NewInstance {
                 name: "Smoke test".into(),
-                preset: Some("performance".into()),
+                preset: None,
                 mc_version,
                 loader_version: loader,
+                glint_mod: true,
             };
             instance::create(&paths, new, system::total_memory_mb()).await?
         }
@@ -75,7 +76,7 @@ async fn main() -> glint_core::Result<()> {
     );
 
     let session = Session::offline("GlintDev");
-    let command = launch::command(&paths, &instance, &prepared, &session).await?;
+    let command = launch::command(&paths, &instance, &prepared, &session, None).await?;
     println!("Launching ({} arguments)...", command.args.len());
 
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();

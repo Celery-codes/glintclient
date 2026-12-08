@@ -57,7 +57,7 @@ export function MemorySlider({ id, value, limits, onChange }: MemorySliderProps)
       {advice && (
         <p
           className={cx(
-            "flex items-start gap-2 text-[12.5px] leading-snug",
+            "flex items-start gap-2 text-small leading-snug",
             advice.level === "danger" && "text-danger",
             advice.level === "warning" && "text-warning",
             advice.level === "info" && "text-muted",

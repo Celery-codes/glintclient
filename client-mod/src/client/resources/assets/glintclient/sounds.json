@@ -1,0 +1,18 @@
+{
+  "ui.hover": { "sounds": [{ "name": "glintclient:ui/hover", "volume": 0.55 }] },
+  "ui.click": { "sounds": [{ "name": "glintclient:ui/click", "volume": 0.9 }] },
+  "ui.toggle_on": { "sounds": [{ "name": "glintclient:ui/toggle_on", "volume": 0.9 }] },
+  "ui.toggle_off": { "sounds": [{ "name": "glintclient:ui/toggle_off", "volume": 0.9 }] },
+  "ui.tab": { "sounds": [{ "name": "glintclient:ui/tab", "volume": 0.85 }] },
+  "ui.launch": { "sounds": [{ "name": "glintclient:ui/launch" }] },
+  "ui.open": { "sounds": [{ "name": "glintclient:ui/open", "volume": 0.85 }] },
+  "ui.close": { "sounds": [{ "name": "glintclient:ui/close", "volume": 0.8 }] },
+  "ui.select": { "sounds": [{ "name": "glintclient:ui/select", "volume": 0.8 }] },
+  "ui.slide": { "sounds": [{ "name": "glintclient:ui/slide", "volume": 0.6 }] },
+  "ui.expand": { "sounds": [{ "name": "glintclient:ui/expand", "volume": 0.8 }] },
+  "ui.collapse": { "sounds": [{ "name": "glintclient:ui/collapse", "volume": 0.8 }] },
+  "ui.confirm": { "sounds": [{ "name": "glintclient:ui/confirm", "volume": 0.9 }] },
+  "ui.remove": { "sounds": [{ "name": "glintclient:ui/remove", "volume": 0.9 }] },
+  "music.title": { "sounds": [{ "name": "glintclient:music/ambient", "stream": true }] },
+  "music.menu": { "sounds": [{ "name": "glintclient:music/menu", "stream": true }] }
+}

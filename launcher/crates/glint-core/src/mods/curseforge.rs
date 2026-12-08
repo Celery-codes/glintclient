@@ -4,8 +4,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{
-    Dependency, ModFile, ProjectInfo, ReleaseType, SearchHit, SearchPage, SearchQuery, Source,
-    find_category,
+    Dependency, Kind, ModFile, ProjectInfo, ReleaseType, SearchHit, SearchPage, SearchQuery,
+    Source, find_category,
 };
 use crate::{Error, Result};
 
@@ -13,7 +13,29 @@ const API: &str = "https://api.curseforge.com/v1";
 const GAME_MINECRAFT: u32 = 432;
 /// The "Mods" section of Minecraft (as opposed to modpacks, resource packs, ...).
 const CLASS_MODS: u32 = 6;
+/// The "Resource Packs" section, which CurseForge still calls texture packs in URLs.
+const CLASS_RESOURCE_PACKS: u32 = 12;
+const CLASS_SHADERS: u32 = 6552;
+const CLASS_MODPACKS: u32 = 4471;
 const LOADER_FABRIC: u32 = 4;
+
+fn class_id(kind: Kind) -> u32 {
+    match kind {
+        Kind::Mods => CLASS_MODS,
+        Kind::ResourcePacks => CLASS_RESOURCE_PACKS,
+        Kind::Shaders => CLASS_SHADERS,
+    }
+}
+
+/// The path segment of a project's page on curseforge.com, by section.
+fn section_path(class_id: Option<u64>) -> Option<&'static str> {
+    match class_id? {
+        6 => Some("mc-mods"),
+        12 => Some("texture-packs"),
+        6552 => Some("shaders"),
+        _ => None,
+    }
+}
 const SORT_POPULARITY: u32 = 2;
 const RELATION_REQUIRED: u32 = 3;
 const HASH_SHA1: u32 = 1;
@@ -42,6 +64,8 @@ struct Mod {
     id: u64,
     name: String,
     slug: String,
+    #[serde(default)]
+    class_id: Option<u64>,
     #[serde(default)]
     summary: String,
     #[serde(default)]
@@ -131,8 +155,14 @@ impl Mod {
             .as_ref()
             .and_then(|l| l.website_url.clone())
             .filter(|url| !url.is_empty())
-            .unwrap_or_else(|| {
-                format!("https://www.curseforge.com/minecraft/mc-mods/{}", self.slug)
+            .unwrap_or_else(|| match section_path(self.class_id) {
+                Some(section) => {
+                    format!(
+                        "https://www.curseforge.com/minecraft/{section}/{}",
+                        self.slug
+                    )
+                }
+                None => format!("https://www.curseforge.com/projects/{}", self.id),
             })
     }
 
@@ -243,20 +273,21 @@ impl CurseForge<'_> {
 
     /// The id of the CurseForge category matching one of Glint's shared categories.
     /// `Ok(None)` if CurseForge has no equivalent.
-    async fn category_id(&self, category: &str) -> Result<Option<u64>> {
-        let Some(keyword) = find_category(category).and_then(|c| c.curseforge) else {
+    async fn category_id(&self, kind: Kind, category: &str) -> Result<Option<u64>> {
+        let Some(keyword) = find_category(kind, category).and_then(|c| c.curseforge) else {
             return Ok(None);
         };
+        let class = class_id(kind);
         let categories: Envelope<Vec<CfCategory>> = self
             .get(
                 "/categories",
                 &[
                     ("gameId", GAME_MINECRAFT.to_string()),
-                    ("classId", CLASS_MODS.to_string()),
+                    ("classId", class.to_string()),
                 ],
             )
             .await?;
-        Ok(match_category(&categories.data, keyword))
+        Ok(match_category(&categories.data, class, keyword))
     }
 
     /// `Ok(None)` when the query asks for a category CurseForge doesn't have: there
@@ -264,7 +295,7 @@ impl CurseForge<'_> {
     pub async fn search(&self, query: &SearchQuery) -> Result<Option<SearchPage>> {
         let mut params = vec![
             ("gameId", GAME_MINECRAFT.to_string()),
-            ("classId", CLASS_MODS.to_string()),
+            ("classId", class_id(query.kind).to_string()),
             ("searchFilter", query.text.clone()),
             ("sortField", SORT_POPULARITY.to_string()),
             ("sortOrder", "desc".to_string()),
@@ -273,13 +304,13 @@ impl CurseForge<'_> {
         ];
         if let Some(version) = &query.mc_version {
             params.push(("gameVersion", version.clone()));
-            // The API only honours a loader filter together with a game version.
-            if query.fabric_only {
+            // The API only honors a loader filter together with a game version.
+            if query.fabric_only && query.kind.uses_loader() {
                 params.push(("modLoaderType", LOADER_FABRIC.to_string()));
             }
         }
         if let Some(category) = &query.category {
-            match self.category_id(category).await? {
+            match self.category_id(query.kind, category).await? {
                 Some(id) => params.push(("categoryId", id.to_string())),
                 None => return Ok(None),
             }
@@ -291,17 +322,16 @@ impl CurseForge<'_> {
         }))
     }
 
-    pub async fn files(&self, mod_id: &str, mc_version: &str) -> Result<Vec<ModFile>> {
-        let response: Envelope<Vec<File>> = self
-            .get(
-                &format!("/mods/{mod_id}/files"),
-                &[
-                    ("gameVersion", mc_version.to_string()),
-                    ("modLoaderType", LOADER_FABRIC.to_string()),
-                    ("pageSize", "50".to_string()),
-                ],
-            )
-            .await?;
+    /// Builds of a project. Mods are filtered to this Minecraft version on Fabric;
+    /// resource packs come back unfiltered (see [`super::pick_file_for`]).
+    pub async fn files(&self, kind: Kind, mod_id: &str, mc_version: &str) -> Result<Vec<ModFile>> {
+        let mut params = vec![("pageSize", "50".to_string())];
+        if kind.uses_loader() {
+            params.push(("gameVersion", mc_version.to_string()));
+            params.push(("modLoaderType", LOADER_FABRIC.to_string()));
+        }
+        let response: Envelope<Vec<File>> =
+            self.get(&format!("/mods/{mod_id}/files"), &params).await?;
         Ok(response.data.into_iter().map(File::into_file).collect())
     }
 
@@ -321,18 +351,98 @@ impl CurseForge<'_> {
         let mods: Envelope<Vec<Mod>> = Self::check(response).await?.json().await?;
         Ok(mods.data.into_iter().map(Mod::into_info).collect())
     }
+
+    /// Search modpacks made for Fabric, most downloaded first.
+    pub async fn search_packs(&self, text: &str, page: u32, page_size: u32) -> Result<SearchPage> {
+        let params = [
+            ("gameId", GAME_MINECRAFT.to_string()),
+            ("classId", CLASS_MODPACKS.to_string()),
+            ("modLoaderType", LOADER_FABRIC.to_string()),
+            ("searchFilter", text.to_string()),
+            ("sortField", SORT_POPULARITY.to_string()),
+            ("sortOrder", "desc".to_string()),
+            ("index", (page * page_size).to_string()),
+            ("pageSize", page_size.min(50).to_string()),
+        ];
+        let response: Envelope<Vec<Mod>> = self.get("/mods/search", &params).await?;
+        Ok(SearchPage {
+            total: response.pagination.map_or(0, |p| p.total_count),
+            hits: response.data.into_iter().map(Mod::into_hit).collect(),
+        })
+    }
+
+    /// The Fabric versions of a modpack, newest first. Each one's file is the pack's zip.
+    pub async fn pack_versions(&self, mod_id: &str) -> Result<Vec<ModFile>> {
+        let params = [
+            ("modLoaderType", LOADER_FABRIC.to_string()),
+            ("pageSize", "50".to_string()),
+        ];
+        let response: Envelope<Vec<File>> =
+            self.get(&format!("/mods/{mod_id}/files"), &params).await?;
+        Ok(response.data.into_iter().map(File::into_file).collect())
+    }
+
+    /// The files a modpack lists, looked up by id. Ones CurseForge no longer has are
+    /// simply absent from the result.
+    pub async fn files_by_ids(&self, ids: &[u64]) -> Result<Vec<ModFile>> {
+        let mut files = Vec::new();
+        // Large packs list hundreds of files; ask in batches the API is happy with.
+        for batch in ids.chunks(200) {
+            let response = self
+                .client
+                .post(format!("{API}/mods/files"))
+                .header("x-api-key", self.api_key)
+                .header("Accept", "application/json")
+                .json(&json!({ "fileIds": batch }))
+                .send()
+                .await?;
+            let found: Envelope<Vec<File>> = Self::check(response).await?.json().await?;
+            files.extend(found.data.into_iter().map(File::into_file));
+        }
+        Ok(files)
+    }
+
+    /// Projects with the kind of content each one is, so a modpack's files land in the
+    /// right folder. `None` for a kind Glint doesn't manage.
+    pub async fn projects_with_kind(
+        &self,
+        ids: &[u64],
+    ) -> Result<Vec<(ProjectInfo, Option<Kind>)>> {
+        let mut projects = Vec::new();
+        for batch in ids.chunks(200) {
+            let response = self
+                .client
+                .post(format!("{API}/mods"))
+                .header("x-api-key", self.api_key)
+                .header("Accept", "application/json")
+                .json(&json!({ "modIds": batch }))
+                .send()
+                .await?;
+            let mods: Envelope<Vec<Mod>> = Self::check(response).await?.json().await?;
+            projects.extend(mods.data.into_iter().map(|m| {
+                let kind = match m.class_id.map(|id| id as u32) {
+                    Some(CLASS_MODS) => Some(Kind::Mods),
+                    Some(CLASS_RESOURCE_PACKS) => Some(Kind::ResourcePacks),
+                    Some(CLASS_SHADERS) => Some(Kind::Shaders),
+                    _ => None,
+                };
+                (m.into_info(), kind)
+            }));
+        }
+        Ok(projects)
+    }
 }
 
 /// Find the category whose name contains `keyword`, preferring top-level categories
-/// (direct children of the Mods class) over sub-categories.
-fn match_category(categories: &[CfCategory], keyword: &str) -> Option<u64> {
+/// (direct children of the class) over sub-categories.
+fn match_category(categories: &[CfCategory], class: u32, keyword: &str) -> Option<u64> {
     let matching = |c: &&CfCategory| {
-        c.class_id == Some(u64::from(CLASS_MODS)) && c.name.to_lowercase().contains(keyword)
+        c.class_id == Some(u64::from(class)) && c.name.to_lowercase().contains(keyword)
     };
     categories
         .iter()
         .filter(matching)
-        .find(|c| c.parent_category_id == Some(u64::from(CLASS_MODS)))
+        .find(|c| c.parent_category_id == Some(u64::from(class)))
         .or_else(|| categories.iter().find(matching))
         .map(|c| c.id)
 }
@@ -370,7 +480,7 @@ mod tests {
     #[test]
     fn distribution_flag_and_missing_download_url() {
         let blocked: Mod = serde_json::from_str(
-            r#"{"id":1,"name":"Blocked","slug":"blocked","allowModDistribution":false}"#,
+            r#"{"id":1,"name":"Blocked","slug":"blocked","classId":6,"allowModDistribution":false}"#,
         )
         .unwrap();
         let hit = blocked.into_hit();
@@ -378,6 +488,17 @@ mod tests {
         assert_eq!(
             hit.page_url,
             "https://www.curseforge.com/minecraft/mc-mods/blocked"
+        );
+        let pack: Mod =
+            serde_json::from_str(r#"{"id":3,"name":"Pack","slug":"pack","classId":12}"#).unwrap();
+        assert_eq!(
+            pack.into_hit().page_url,
+            "https://www.curseforge.com/minecraft/texture-packs/pack"
+        );
+        let unknown: Mod = serde_json::from_str(r#"{"id":4,"name":"X","slug":"x"}"#).unwrap();
+        assert_eq!(
+            unknown.into_hit().page_url,
+            "https://www.curseforge.com/projects/4"
         );
 
         // Null means "not stated", which CurseForge treats as allowed.
@@ -416,9 +537,19 @@ mod tests {
                 {"id":4,"name":"Performance","classId":6,"parentCategoryId":6}]"#,
         )
         .unwrap();
-        assert_eq!(match_category(&categories, "technology"), Some(1));
-        assert_eq!(match_category(&categories, "performance"), Some(4));
-        assert_eq!(match_category(&categories, "energy"), Some(2));
-        assert_eq!(match_category(&categories, "magic"), None);
+        assert_eq!(
+            match_category(&categories, CLASS_MODS, "technology"),
+            Some(1)
+        );
+        assert_eq!(
+            match_category(&categories, CLASS_MODS, "performance"),
+            Some(4)
+        );
+        assert_eq!(match_category(&categories, CLASS_MODS, "energy"), Some(2));
+        assert_eq!(match_category(&categories, CLASS_MODS, "magic"), None);
+        assert_eq!(
+            match_category(&categories, CLASS_RESOURCE_PACKS, "technology"),
+            None
+        );
     }
 }

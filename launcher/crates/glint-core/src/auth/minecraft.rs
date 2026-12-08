@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::AuthError;
-use crate::Result;
+use crate::{Error, Result};
 
 const API: &str = "https://api.minecraftservices.com";
 
@@ -92,6 +92,106 @@ pub async fn profile(client: &reqwest::Client, access_token: &str) -> Result<Pro
         return Err(AuthError::NoProfile.into());
     }
     Ok(response.error_for_status()?.json().await?)
+}
+
+/// Turn the profile API's failures into words. 401 means the session is gone (the
+/// caller's token was fresh a moment ago, so this is rare); 400 carries Mojang's reason.
+async fn check(response: reqwest::Response) -> Result<reqwest::Response> {
+    match response.status().as_u16() {
+        401 => Err(AuthError::SessionExpired.into()),
+        403 => Err(Error::Other(
+            "Mojang refused that change for this account.".into(),
+        )),
+        429 => Err(Error::Other(
+            "Mojang is asking us to slow down. Try again in a minute.".into(),
+        )),
+        400 => {
+            let body = response.text().await.unwrap_or_default();
+            let reason = serde_json::from_str::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|v| {
+                    v.get("errorMessage")
+                        .or_else(|| v.get("error"))
+                        .and_then(|m| m.as_str().map(str::to_string))
+                })
+                .unwrap_or_else(|| "Mojang rejected the request.".into());
+            Err(Error::Other(reason))
+        }
+        _ => Ok(response.error_for_status()?),
+    }
+}
+
+/// Upload a skin PNG. `variant` is `classic` or `slim`.
+pub async fn upload_skin(
+    client: &reqwest::Client,
+    access_token: &str,
+    png: Vec<u8>,
+    variant: &str,
+) -> Result<Profile> {
+    let file = reqwest::multipart::Part::bytes(png)
+        .file_name("skin.png")
+        .mime_str("image/png")?;
+    let form = reqwest::multipart::Form::new()
+        .text("variant", variant.to_string())
+        .part("file", file);
+    let response = client
+        .post(format!("{API}/minecraft/profile/skins"))
+        .bearer_auth(access_token)
+        .multipart(form)
+        .send()
+        .await?;
+    Ok(check(response).await?.json().await?)
+}
+
+/// Set the skin from a texture URL Mojang already hosts. Used to switch the arm model
+/// of the current skin without re-uploading the file.
+pub async fn set_skin_url(
+    client: &reqwest::Client,
+    access_token: &str,
+    url: &str,
+    variant: &str,
+) -> Result<Profile> {
+    let response = client
+        .post(format!("{API}/minecraft/profile/skins"))
+        .bearer_auth(access_token)
+        .json(&json!({ "variant": variant, "url": url }))
+        .send()
+        .await?;
+    Ok(check(response).await?.json().await?)
+}
+
+/// Back to the default skin.
+pub async fn reset_skin(client: &reqwest::Client, access_token: &str) -> Result<()> {
+    let response = client
+        .delete(format!("{API}/minecraft/profile/skins/active"))
+        .bearer_auth(access_token)
+        .send()
+        .await?;
+    check(response).await?;
+    Ok(())
+}
+
+/// Wear one of the account's capes.
+pub async fn set_cape(client: &reqwest::Client, access_token: &str, cape_id: &str) -> Result<()> {
+    let response = client
+        .put(format!("{API}/minecraft/profile/capes/active"))
+        .bearer_auth(access_token)
+        .json(&json!({ "capeId": cape_id }))
+        .send()
+        .await?;
+    check(response).await?;
+    Ok(())
+}
+
+/// Wear no cape.
+pub async fn clear_cape(client: &reqwest::Client, access_token: &str) -> Result<()> {
+    let response = client
+        .delete(format!("{API}/minecraft/profile/capes/active"))
+        .bearer_auth(access_token)
+        .send()
+        .await?;
+    check(response).await?;
+    Ok(())
 }
 
 #[cfg(test)]

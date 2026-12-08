@@ -6,18 +6,18 @@ export function useGameVersions(includeSnapshots: boolean) {
   const [data, setData] = useState<GameVersions | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    let cancelled = false;
+    let canceled = false;
     ipc
       .listGameVersions(includeSnapshots)
       .then((versions) => {
-        if (!cancelled) {
+        if (!canceled) {
           setData(versions);
           setError(null);
         }
       })
-      .catch((e) => !cancelled && setError(toAppError(e).message));
+      .catch((e) => !canceled && setError(toAppError(e).message));
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [includeSnapshots]);
   return { data, error };
@@ -29,18 +29,18 @@ export function useLoaderVersions(mcVersion: string | null) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!mcVersion) return;
-    let cancelled = false;
+    let canceled = false;
     ipc
       .listLoaderVersions(mcVersion)
       .then((loaders) => {
-        if (!cancelled) {
+        if (!canceled) {
           setState({ for: mcVersion, loaders });
           setError(null);
         }
       })
-      .catch((e) => !cancelled && setError(toAppError(e).message));
+      .catch((e) => !canceled && setError(toAppError(e).message));
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [mcVersion]);
   // Never hand back another version's loaders while the new list is loading.

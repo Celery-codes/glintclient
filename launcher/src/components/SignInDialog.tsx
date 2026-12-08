@@ -48,11 +48,11 @@ export function SignInDialog() {
           >
             {copied ? "Code copied — open the page again" : "Copy code and open sign-in page"}
           </Button>
-          <div className="flex items-center gap-2 text-[13px] text-muted">
+          <div className="flex items-center gap-2 text-small text-muted">
             <Loader2 size={14} className="animate-spin" />
             Waiting for you to finish in the browser…
           </div>
-          <p className="selectable flex items-center gap-1.5 text-[12.5px] text-faint">
+          <p className="selectable flex items-center gap-1.5 text-small text-faint">
             <ExternalLink size={12} />
             {prompt.verification_uri}
           </p>
@@ -61,7 +61,7 @@ export function SignInDialog() {
 
       {error && (
         <div className="flex flex-col gap-4 pb-2">
-          <p className="selectable text-[13.5px] leading-relaxed">{error.message}</p>
+          <p className="selectable text-small leading-relaxed">{error.message}</p>
           <div className="flex justify-end gap-2">
             {error.kind === "auth_missing_client_id" ? (
               <Button

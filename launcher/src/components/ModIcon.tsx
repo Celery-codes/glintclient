@@ -1,9 +1,18 @@
-import { Puzzle } from "lucide-react";
 import { useState } from "react";
+import { CONTENT, type ContentKind } from "../lib/content";
 
-/** A mod's icon, with a neutral placeholder when it has none or it fails to load. */
-export function ModIcon({ url, size = 44 }: { url: string | null; size?: number }) {
+/** A project's icon, with a neutral placeholder when it has none or it fails to load. */
+export function ModIcon({
+  url,
+  kind = "mods",
+  size = 44,
+}: {
+  url: string | null;
+  kind?: ContentKind;
+  size?: number;
+}) {
   const [failed, setFailed] = useState(false);
+  const Placeholder = CONTENT[kind].icon;
   return (
     <div
       className="flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-raised text-faint"
@@ -19,7 +28,7 @@ export function ModIcon({ url, size = 44 }: { url: string | null; size?: number 
           className="h-full w-full object-cover"
         />
       ) : (
-        <Puzzle size={size * 0.45} strokeWidth={1.6} />
+        <Placeholder size={size * 0.45} strokeWidth={1.6} />
       )}
     </div>
   );

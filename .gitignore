@@ -27,3 +27,14 @@ run/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Supabase CLI working files
+supabase/.temp/
+
+# Game logs from development runs, and interrupted downloads
+client-mod/logs/
+*.part
+.part
+
+# Python
+__pycache__/

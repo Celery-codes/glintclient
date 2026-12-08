@@ -40,6 +40,7 @@ async fn client_id(state: &AppState) -> CmdResult<String> {
 
 /// A valid Minecraft session for the active account, refreshed silently if needed.
 pub async fn active_session(state: &AppState) -> CmdResult<Session> {
+    let _one_at_a_time = state.session_lock.lock().await;
     let accounts = Accounts::load(&state.paths).await?;
     let account = accounts.active().ok_or(AuthError::NotSignedIn)?;
     if let Some(signed_in) = state.sessions.lock().unwrap().get(&account.uuid)
@@ -143,4 +144,25 @@ pub async fn set_active_account(state: State<'_, AppState>, uuid: String) -> Cmd
 pub async fn remove_account(state: State<'_, AppState>, uuid: String) -> CmdResult<Accounts> {
     state.sessions.lock().unwrap().remove(&uuid);
     auth::sign_out(&state.paths, &state.secrets, &uuid).await
+}
+
+/// An account's skin as a data URL the UI can hand straight to the 3D viewer.
+#[derive(Serialize)]
+pub struct SkinView {
+    data_url: String,
+    slim: bool,
+}
+
+/// The skin of a remembered account. `None` means it uses a default skin.
+#[tauri::command]
+pub async fn account_skin(state: State<'_, AppState>, uuid: String) -> CmdResult<Option<SkinView>> {
+    use base64::Engine;
+    let skin = glint_core::skin::fetch(&state.client, &state.paths, &uuid).await?;
+    Ok(skin.map(|skin| SkinView {
+        data_url: format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(&skin.png)
+        ),
+        slim: skin.slim,
+    }))
 }

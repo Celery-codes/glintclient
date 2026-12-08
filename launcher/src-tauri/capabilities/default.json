@@ -5,7 +5,17 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
+    "core:window:allow-start-dragging",
+    "core:webview:allow-set-webview-zoom",
     "opener:default",
-    "dialog:default"
+    "dialog:default",
+    "updater:default",
+    "process:default",
+    "notification:default"
   ]
 }

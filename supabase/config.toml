@@ -1,0 +1,11 @@
+# Glint friends service. See README.md in this folder.
+project_id = "glint-friends"
+
+# Players call this before they have a session, so there is no login to check at the
+# door. The function does its own check, with Mojang.
+[functions.mc-auth]
+verify_jwt = false
+
+# Called by the database on a schedule, with a shared secret in a header.
+[functions.cleanup]
+verify_jwt = false

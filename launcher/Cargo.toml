@@ -2,6 +2,14 @@
 members = ["src-tauri", "crates/glint-core"]
 resolver = "3"
 
+# Debug builds: no debug info for dependencies and line numbers only for Glint's own
+# crates. Panics still print file and line; the debug cache is several times smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1
