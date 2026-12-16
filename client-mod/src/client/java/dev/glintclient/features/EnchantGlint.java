@@ -22,7 +22,7 @@ import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.glintclient.ui.PixelTexture;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
@@ -202,7 +202,7 @@ public final class EnchantGlint extends Feature {
 
 	/** The copies by name, which is what is left of a render type by the time it is drawn. */
 	private final Map<String, Integer> kindByName = new java.util.HashMap<>();
-	private final DynamicTexture[][] textures = new DynamicTexture[KINDS.length][SOURCES.length];
+	private final PixelTexture[][] textures = new PixelTexture[KINDS.length][SOURCES.length];
 	private final NativeImage[] patterns = new NativeImage[SOURCES.length];
 	private final boolean[] stale = new boolean[KINDS.length];
 	private final int[] usedAt = new int[KINDS.length];
@@ -469,10 +469,7 @@ public final class EnchantGlint extends Feature {
 		if (!found) {
 			return vanilla;
 		}
-		RenderSetup.RenderSetupBuilder builder = RenderSetup.builder(setup.glintclient$pipeline());
-		if (setup.glintclient$oitPipelineSet() != null) {
-			builder.setOitPipelines(setup.glintclient$oitPipelineSet());
-		}
+		RenderSetup.RenderSetupBuilder builder = RenderSetup.builder(setup.glintclient$pipelineProvider());
 		Supplier<GpuSampler> repeating = () -> RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
 		for (Map.Entry<String, ?> entry : setup.glintclient$textures().entrySet()) {
 			TextureBindingAccessor binding = (TextureBindingAccessor) entry.getValue();
@@ -559,7 +556,7 @@ public final class EnchantGlint extends Feature {
 		return drawing >= 0;
 	}
 
-	public static net.minecraft.client.renderer.texture.AbstractTexture whileDrawing(Identifier id) {
+	public static net.minecraft.client.renderer.texture.TextureHandle whileDrawing(Identifier id) {
 		int kind = drawing;
 		if (kind < 0) {
 			return null;
@@ -673,13 +670,13 @@ public final class EnchantGlint extends Feature {
 	private void paint(int kind, int source) {
 		// Worn armor can take the items' pattern, which covers far more of the piece.
 		NativeImage pattern = patterns[source == WORN && wornPattern.get() == WornPattern.FULL ? ITEM : source];
-		DynamicTexture texture = textures[kind][source];
+		PixelTexture texture = textures[kind][source];
 		if (texture == null || texture.getPixels() == null
 				|| texture.getPixels().getWidth() != pattern.getWidth() || texture.getPixels().getHeight() != pattern.getHeight()) {
 			Identifier id = textureId(kind, source);
-			texture = new DynamicTexture(id::toString, new NativeImage(pattern.getWidth(), pattern.getHeight(), false));
+			texture = new PixelTexture(id::toString, new NativeImage(pattern.getWidth(), pattern.getHeight(), false));
 			// Registering over an old one closes it.
-			Minecraft.getInstance().getTextureManager().register(id, texture);
+			PixelTexture.register(id, texture);
 			textures[kind][source] = texture;
 		}
 		Tint from = tint[kind].get();
@@ -747,13 +744,13 @@ public final class EnchantGlint extends Feature {
 
 	/** The middle pixel of a kind's item glint texture, or 0 before it is made. Client thread. */
 	public int texel(Kind kind, int x, int y) {
-		DynamicTexture texture = textures[kind.ordinal()][ITEM];
+		PixelTexture texture = textures[kind.ordinal()][ITEM];
 		return texture == null ? 0 : texture.getPixels().getPixel(x, y);
 	}
 
 	/** How bright the glint texture for worn armor is on average, 0 to 255, or 0 before it is made. Client thread. */
 	public double wornBrightness() {
-		DynamicTexture texture = textures[Kind.ARMOR.ordinal()][WORN];
+		PixelTexture texture = textures[Kind.ARMOR.ordinal()][WORN];
 		if (texture == null) {
 			return 0;
 		}
@@ -770,7 +767,7 @@ public final class EnchantGlint extends Feature {
 
 	/** The brightest pixel of a kind's item glint texture, as ARGB. Client thread. */
 	public int brightest(Kind kind) {
-		DynamicTexture texture = textures[kind.ordinal()][ITEM];
+		PixelTexture texture = textures[kind.ordinal()][ITEM];
 		if (texture == null) {
 			return 0;
 		}

@@ -1,68 +1,97 @@
 package dev.glintclient.perf;
 
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
-import net.minecraft.resources.Identifier;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
 /**
- * What one entry of the F3 screen wrote, in order: a kind, where it went, and the text.
- * It passes everything on as it is written, and can write it all again later.
+ * What one entry of the F3 screen wrote, in order: which of the screen's methods it
+ * called, and with what. It passes everything on as it is written, and can write it all
+ * again later.
+ *
+ * <p>An entry writes to {@link #recorder}, which has every interface the game's own
+ * object has. Other mods add theirs to it and entries rely on them (Sodium's line under
+ * the frame rate does), so one that had only the game's would crash the game.
  */
-public final class DebugLines implements DebugScreenDisplayer {
-	private static final int PRIORITY = 0;
-	private static final int LINE = 1;
-	private static final int GROUP_LINE = 2;
-	private static final int GROUP_LINES = 3;
+public final class DebugLines implements InvocationHandler {
+	private record Call(Method method, Object[] arguments) {
+	}
 
 	public int tick = -1;
-	public final List<Object> what = new ArrayList<>();
-	public DebugScreenDisplayer to;
+	private final List<Call> calls = new ArrayList<>();
+	private DebugScreenDisplayer recorder;
+	private DebugScreenDisplayer to;
 
-	@Override
-	public void addPriorityLine(String line) {
-		what.add(PRIORITY);
-		what.add(null);
-		what.add(line);
-		to.addPriorityLine(line);
+	/** Starts over: what is written to the object this gives back goes on to {@code displayer} and is kept. */
+	public DebugScreenDisplayer record(DebugScreenDisplayer displayer) {
+		calls.clear();
+		tick = -1;
+		to = displayer;
+		if (recorder == null) {
+			// The displayer is a new object every frame, but always of the one class.
+			recorder = (DebugScreenDisplayer) Proxy.newProxyInstance(
+					displayer.getClass().getClassLoader(), displayer.getClass().getInterfaces(), this);
+		}
+		return recorder;
 	}
 
-	@Override
-	public void addLine(String line) {
-		what.add(LINE);
-		what.add(null);
-		what.add(line);
-		to.addLine(line);
+	/** The entry is done writing. */
+	public void done() {
+		to = null;
 	}
 
-	@Override
-	public void addToGroup(Identifier group, Collection<String> lines) {
-		List<String> copy = new ArrayList<>(lines);
-		what.add(GROUP_LINES);
-		what.add(group);
-		what.add(copy);
-		to.addToGroup(group, copy);
-	}
-
-	@Override
-	public void addToGroup(Identifier group, String line) {
-		what.add(GROUP_LINE);
-		what.add(group);
-		what.add(line);
-		to.addToGroup(group, line);
-	}
-
-	@SuppressWarnings("unchecked")
+	/** Writes everything again. */
 	public void again(DebugScreenDisplayer displayer) {
-		for (int i = 0; i < what.size(); i += 3) {
-			switch ((Integer) what.get(i)) {
-				case PRIORITY -> displayer.addPriorityLine((String) what.get(i + 2));
-				case LINE -> displayer.addLine((String) what.get(i + 2));
-				case GROUP_LINE -> displayer.addToGroup((Identifier) what.get(i + 1), (String) what.get(i + 2));
-				default -> displayer.addToGroup((Identifier) what.get(i + 1), (Collection<String>) what.get(i + 2));
+		for (int i = 0; i < calls.size(); i++) {
+			Call call = calls.get(i);
+			try {
+				pass(displayer, call.method, call.arguments);
+			} catch (RuntimeException | Error e) {
+				throw e;
+			} catch (Throwable e) {
+				throw new IllegalStateException(e);
 			}
+		}
+	}
+
+	@Override
+	public Object invoke(Object proxy, Method method, Object[] arguments) throws Throwable {
+		if (method.getDeclaringClass() == Object.class) {
+			return switch (method.getName()) {
+				case "equals" -> proxy == arguments[0];
+				case "hashCode" -> System.identityHashCode(proxy);
+				default -> "Glint's copy of the debug screen's lines";
+			};
+		}
+		if (to == null) {
+			// Written to after the entry was done: there is no screen to put it on.
+			return null;
+		}
+		if (arguments != null) {
+			for (int i = 0; i < arguments.length; i++) {
+				// The entry may go on to change its own list.
+				if (arguments[i] instanceof Collection<?> lines) {
+					arguments[i] = new ArrayList<>(lines);
+				}
+			}
+		}
+		calls.add(new Call(method, arguments));
+		return pass(to, method, arguments);
+	}
+
+	private static Object pass(DebugScreenDisplayer displayer, Method method, Object[] arguments) throws Throwable {
+		try {
+			// The game's object is a class of no name that only its own package may use.
+			method.setAccessible(true);
+			return method.invoke(displayer, arguments);
+		} catch (InvocationTargetException e) {
+			throw e.getCause();
 		}
 	}
 }

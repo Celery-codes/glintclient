@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "glint-core"
-version = "0.75.0"
+version = "0.76.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -1723,7 +1723,7 @@ dependencies = [
 
 [[package]]
 name = "glint-launcher"
-version = "0.75.0"
+version = "0.76.0"
 dependencies = [
  "base64 0.23.1",
  "discord-rich-presence",

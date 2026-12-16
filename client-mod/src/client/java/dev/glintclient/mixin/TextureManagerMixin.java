@@ -2,7 +2,7 @@ package dev.glintclient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.glintclient.features.EnchantGlint;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,11 +18,11 @@ abstract class TextureManagerMixin {
 	// Every picture the game draws is asked for here, so the usual case (no glint render
 	// type being drawn) has to cost nothing: one field read, and the game's own answer.
 	@ModifyReturnValue(method = "getTexture", at = @At("RETURN"))
-	private AbstractTexture glintclient$glintOfKind(AbstractTexture game, Identifier id) {
+	private TextureHandle glintclient$glintOfKind(TextureHandle game, Identifier id) {
 		if (!EnchantGlint.drawingGlint()) {
 			return game;
 		}
-		AbstractTexture texture = EnchantGlint.whileDrawing(id);
+		TextureHandle texture = EnchantGlint.whileDrawing(id);
 		return texture != null ? texture : game;
 	}
 }

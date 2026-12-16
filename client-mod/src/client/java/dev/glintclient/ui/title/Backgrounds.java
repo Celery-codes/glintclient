@@ -1,10 +1,11 @@
 package dev.glintclient.ui.title;
 
+import dev.glintclient.ui.PixelTexture;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.glintclient.GlintClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -158,13 +159,13 @@ public final class Backgrounds {
 		width = image.getWidth();
 		height = image.getHeight();
 		texture = GlintClient.id("title/background_" + loads++);
-		minecraft.getTextureManager().register(texture, new SmoothTexture("glint title background", image));
+		PixelTexture.register(texture, new SmoothTexture("glint title background", image));
 		loaded = wanted;
 	}
 
 	private static void release(Minecraft minecraft) {
 		if (texture != null) {
-			minecraft.getTextureManager().release(texture);
+			PixelTexture.release(texture);
 			texture = null;
 		}
 	}
@@ -187,7 +188,7 @@ public final class Backgrounds {
 		g.pose().pushMatrix();
 		g.pose().translate((screenWidth - width * scale) / 2f + shiftX * travel, (screenHeight - height * scale) / 2f + shiftY * travel);
 		g.pose().scale(scale, scale);
-		g.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0f, 0f, width, height, width, height, tint);
+		g.blit(GuiPipeline.TEXTURED, texture, 0, 0, 0f, 0f, width, height, width, height, tint);
 		g.pose().popMatrix();
 		return true;
 	}

@@ -71,7 +71,7 @@ public final class SoundController extends Feature {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (sound != null && minecraft != null) {
 			// As a menu sound: full volume, not placed in the world, heard while the game is paused.
-			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(sound), 1f, 1f));
+			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(SoundEvent.createVariableRangeEvent(sound)), 1f, 1f));
 		}
 	}
 

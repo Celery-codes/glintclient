@@ -1,7 +1,7 @@
 {
   "name": "glint-launcher",
   "private": true,
-  "version": "0.75.0",
+  "version": "0.76.0",
   "type": "module",
   "scripts": {
     "tokens": "node scripts/gen-tokens.mjs",

@@ -213,9 +213,9 @@ abstract class ChatComponentMixin implements ChatView {
 	}
 
 	@Inject(
-			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
 			at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;pushMatrix()Lorg/joml/Matrix3x2fStack;", shift = At.Shift.AFTER, remap = false))
-	private void glintclient$drawStarts(GuiGraphicsExtractor graphics, Font font, int a, int b, int c, ChatComponent.DisplayMode mode, boolean flag,
+	private void glintclient$drawStarts(GuiGraphicsExtractor graphics, Font font, int ticks, ChatComponent.DisplayMode mode, boolean flag,
 			CallbackInfo ci) {
 		glintclient$graphics = graphics;
 		glintclient$pass = 0;
@@ -230,7 +230,7 @@ abstract class ChatComponentMixin implements ChatView {
 	}
 
 	@Inject(
-			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+			method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
 			at = @At("RETURN"))
 	private void glintclient$drawEnds(CallbackInfo ci) {
 		glintclient$graphics = null;

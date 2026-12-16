@@ -5,7 +5,7 @@
 A Minecraft: Java Edition client for Windows: a desktop launcher and a Fabric client mod
 that the launcher installs and keeps up to date.
 
-**Current version: 0.75.0.** The mod is built for Minecraft 26.3; the launcher runs other
+**Current version: 0.76.0.** The mod is built for Minecraft 26.4, and 26.3 instances keep the 0.75.0 build; the launcher runs other
 versions too, without the mod's features.
 
 ## Download

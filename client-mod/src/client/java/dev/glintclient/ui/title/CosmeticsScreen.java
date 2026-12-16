@@ -352,7 +352,7 @@ public final class CosmeticsScreen extends Screen {
 	// ---------------------------------------------------------------- drawing
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		if (!Backgrounds.draw(graphics, width, height, 0f, 0f, 0xFF4A4E58)) {
 			graphics.fillGradient(0, 0, width, height, Theme.BG, Theme.SURFACE);
 		}
@@ -377,7 +377,9 @@ public final class CosmeticsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		Canvas c = GlintTitle.canvas(graphics);
 		c.dt = GlintTitle.frame();
 		c.animate = dev.glintclient.GlintClient.get().settings().animations.get();
@@ -438,7 +440,7 @@ public final class CosmeticsScreen extends Screen {
 				c.text(lines.get(i), px + 12, y + i * 10, statusIsProblem(capes) ? Theme.DANGER : Theme.MUTED);
 			}
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	private String status(GlintCapes capes) {

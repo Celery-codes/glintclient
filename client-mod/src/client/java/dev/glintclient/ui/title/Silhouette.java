@@ -8,19 +8,20 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import dev.glintclient.GlintClient;
 import dev.glintclient.mixin.GuiGraphicsExtractorAccessor;
 import dev.glintclient.mixin.PictureInPictureRendererAccessor;
+import dev.glintclient.mixin.SkinTextureDownloaderInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.glintclient.ui.PixelTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Unit;
@@ -28,8 +29,11 @@ import org.joml.Matrix3x2f;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * An outline around the player figure, following its real shape (the head as it is
@@ -46,15 +50,22 @@ public final class Silhouette {
 
 	/** For each skin seen, the white copy of it; null in the map for one that couldn't be read. */
 	private static final Map<Identifier, Identifier> SHAPES = new HashMap<>();
+	/** Where the game keeps each skin it has downloaded. Told from its download threads. */
+	private static final Map<Identifier, Path> FILES = new ConcurrentHashMap<>();
 	private static int made;
 
 	private Silhouette() {
 	}
 
+	/** A skin is being loaded through this file ({@code SkinTextureDownloaderMixin}). */
+	public static void downloaded(Identifier skin, Path file) {
+		FILES.put(skin, file);
+	}
+
 	/**
 	 * A skin's shape: white where the skin has anything, clear where it has nothing. The
-	 * pixels come from the texture itself when the game holds them (a downloaded skin, or
-	 * one of Glint's saved ones), and from the game's files for a built-in skin.
+	 * pixels come from the texture itself for one of Glint's saved skins, from the file the
+	 * game keeps a downloaded one in, and from the game's files for a built-in skin.
 	 */
 	private static Identifier shape(Identifier skin) {
 		if (SHAPES.containsKey(skin)) {
@@ -65,8 +76,14 @@ public final class Silhouette {
 		NativeImage read = null;
 		try {
 			NativeImage pixels;
-			if (minecraft.getTextureManager().getTexture(skin) instanceof DynamicTexture held && held.getPixels() != null) {
+			PixelTexture held = PixelTexture.registered(skin);
+			Path file = FILES.get(skin);
+			if (held != null) {
 				pixels = held.getPixels();
+			} else if (file != null && Files.isRegularFile(file)) {
+				// Cleaned up as the game does before drawing it; that may hand back another image and free this one.
+				read = SkinTextureDownloaderInvoker.glint$process(NativeImage.read(Files.readAllBytes(file)), skin.toString());
+				pixels = read;
 			} else {
 				try (InputStream in = minecraft.getResourceManager().open(skin)) {
 					read = NativeImage.read(in);
@@ -81,7 +98,7 @@ public final class Silhouette {
 				}
 			}
 			id = GlintClient.id("skin_shapes/" + made++);
-			minecraft.getTextureManager().register(id, new DynamicTexture(() -> "glint skin shape", shape));
+			PixelTexture.register(id, new PixelTexture(() -> "glint skin shape", shape));
 		} catch (IOException | RuntimeException e) {
 			GlintClient.LOG.warn("Couldn't read the skin {} to outline it", skin, e);
 		} finally {
@@ -91,6 +108,11 @@ public final class Silhouette {
 		}
 		SHAPES.put(skin, id);
 		return id;
+	}
+
+	/** Whether a skin's shape can be read, for tests. Client thread only. */
+	public static boolean readable(Identifier skin) {
+		return shape(skin) != null;
 	}
 
 	/**
@@ -156,7 +178,7 @@ public final class Silhouette {
 			for (int i = 0; i < COPIES; i++) {
 				double angle = Math.PI * 2 * i / COPIES;
 				Matrix3x2f pose = new Matrix3x2f(state.pose()).translate((float) Math.cos(angle) * state.width(), (float) Math.sin(angle) * state.width());
-				gui.addBlitToCurrentLayer(new BlitRenderState(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, texture, pose,
+				gui.addBlitToCurrentLayer(new BlitRenderState(GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA, texture, pose,
 						state.x0(), state.y0(), state.x1(), state.y1(), 0f, 1f, 1f, 0f, tint, null, null));
 			}
 		}

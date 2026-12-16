@@ -78,6 +78,20 @@ try {
 }
 $modJar = Get-Item (Join-Path $modDir "build\libs\glintclient-$version.jar")
 
+# Builds for Minecraft versions the mod has moved on from, attached as they were
+# released. The launcher only looks at the latest release and gives each instance the
+# build made for its version, so without these new instances on them would have no mod.
+$olderMods = @(
+    @{ Tag = "v0.75.0"; Name = "glintclient-0.75.0.jar" }  # Minecraft 26.3
+)
+$olderDir = Join-Path (Resolve-Path "target") "older-mods"
+New-Item -ItemType Directory -Force $olderDir | Out-Null
+$olderJars = @(foreach ($old in $olderMods) {
+    gh release download $old.Tag --repo $repo --pattern $old.Name --dir $olderDir --clobber
+    if ($LASTEXITCODE -ne 0) { throw "Couldn't download $($old.Name) from $($old.Tag)." }
+    Join-Path $olderDir $old.Name
+})
+
 # The workspace's target dir (launcher/target), not src-tauri/target.
 $bundle = "target\release\bundle\nsis"
 $installer = Get-ChildItem "$bundle\Glint_${version}_x64-setup.exe"
@@ -102,9 +116,10 @@ Write-Host ""
 Write-Host "Installer: $($installer.FullName)"
 Write-Host "Updater feed: $latestPath"
 Write-Host "Mod: $($modJar.FullName)"
+Write-Host "Older mod builds: $($olderJars -join ', ')"
 
 if ($Publish) {
-    gh release create $tag $installer.FullName $latestPath $modJar.FullName --repo $repo --title "Glint $version" --notes $Notes
+    gh release create $tag $installer.FullName $latestPath $modJar.FullName @olderJars --repo $repo --title "Glint $version" --notes $Notes
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "Published https://github.com/$repo/releases/tag/$tag"
     Write-Host "Installed copies will offer this version the next time they open."

@@ -3,7 +3,7 @@ package dev.glintclient.mods;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.glintclient.GlintClient;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.glintclient.ui.PixelTexture;
 import net.minecraft.resources.Identifier;
 
 import java.io.InputStream;
@@ -63,7 +63,7 @@ public final class ModIcons {
 			image.close();
 		}
 		Identifier id = GlintClient.id("mod_icons/" + modId.replaceAll("[^a-z0-9_.-]", "_"));
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "icon of " + modId, square));
+		PixelTexture.register(id, new PixelTexture(() -> "icon of " + modId, square));
 		return id;
 	}
 }

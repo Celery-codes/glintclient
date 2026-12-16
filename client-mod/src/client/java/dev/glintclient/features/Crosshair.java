@@ -15,8 +15,8 @@ import dev.glintclient.ui.Icon;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import dev.glintclient.ui.PixelTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -268,8 +268,8 @@ public final class Crosshair extends Feature {
 	private boolean spyglassShown;
 	private boolean bowShown;
 
-	private DynamicTexture texture;
-	private DynamicTexture targetTexture;
+	private PixelTexture texture;
+	private PixelTexture targetTexture;
 	private boolean textureStale = true;
 	private int drawn;
 
@@ -388,7 +388,7 @@ public final class Crosshair extends Feature {
 		pose.translate(left + SIZE / 2f, top + SIZE / 2f);
 		pose.scale(plainScale, plainScale);
 		pose.translate(-TEXTURE_SIZE / 2f, -TEXTURE_SIZE / 2f);
-		graphics.blit(invert ? RenderPipelines.CROSSHAIR : RenderPipelines.GUI_TEXTURED,
+		graphics.blit(invert ? GuiPipeline.CROSSHAIR : GuiPipeline.TEXTURED,
 				reshapeOn && target != null ? TARGET_TEXTURE : TEXTURE, 0, 0, 0f, 0f,
 				TEXTURE_SIZE, TEXTURE_SIZE, TEXTURE_SIZE, TEXTURE_SIZE, tint);
 		pose.popMatrix();
@@ -399,17 +399,17 @@ public final class Crosshair extends Feature {
 	private void bake(Minecraft minecraft) {
 		textureStale = false;
 		if (texture == null) {
-			texture = new DynamicTexture(() -> "glint crosshair", new NativeImage(TEXTURE_SIZE, TEXTURE_SIZE, true));
-			targetTexture = new DynamicTexture(() -> "glint crosshair on a target", new NativeImage(TEXTURE_SIZE, TEXTURE_SIZE, true));
-			minecraft.getTextureManager().register(TEXTURE, texture);
-			minecraft.getTextureManager().register(TARGET_TEXTURE, targetTexture);
+			texture = new PixelTexture(() -> "glint crosshair", new NativeImage(TEXTURE_SIZE, TEXTURE_SIZE, true));
+			targetTexture = new PixelTexture(() -> "glint crosshair on a target", new NativeImage(TEXTURE_SIZE, TEXTURE_SIZE, true));
+			PixelTexture.register(TEXTURE, texture);
+			PixelTexture.register(TARGET_TEXTURE, targetTexture);
 		}
 		bake(texture, shape.cells());
 		bake(targetTexture, targetShape.cells());
 	}
 
 	/** Write a drawing into a texture: white where it is on, and the dark outline around that. */
-	private void bake(DynamicTexture texture, boolean[] cells) {
+	private void bake(PixelTexture texture, boolean[] cells) {
 		NativeImage image = texture.getPixels();
 		boolean edged = outline.get();
 		for (int y = 0; y < TEXTURE_SIZE; y++) {

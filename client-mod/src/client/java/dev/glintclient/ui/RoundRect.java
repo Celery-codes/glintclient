@@ -1,7 +1,7 @@
 package dev.glintclient.ui;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
@@ -22,7 +22,7 @@ import org.joml.Matrix3x2fc;
  * it that is solid white, which is what the straight parts are painted from.
  */
 final class RoundRect implements GuiElementRenderState {
-	private final RenderPipeline pipeline;
+	private final GuiPipeline pipeline;
 	private final TextureSetup textureSetup;
 	private final Matrix3x2fc pose;
 	private final int left;
@@ -94,7 +94,7 @@ final class RoundRect implements GuiElementRenderState {
 	}
 
 	@Override
-	public RenderPipeline pipeline() {
+	public GuiPipeline pipeline() {
 		return pipeline;
 	}
 

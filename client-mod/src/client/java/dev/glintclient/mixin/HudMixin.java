@@ -2,13 +2,12 @@ package dev.glintclient.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import dev.glintclient.features.ChatTweaks;
 import dev.glintclient.features.Crosshair;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -38,7 +37,7 @@ abstract class HudMixin {
 
 	/** Potion status: the game's own effect icons in the corner are left out while Glint shows the effects. */
 	@Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
-	private void glintclient$hideEffects(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+	private void glintclient$hideEffects(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		dev.glintclient.features.PotionHud potions = dev.glintclient.features.PotionHud.get();
 		if (potions != null && potions.hidesVanillaHud()) {
 			ci.cancel();
@@ -52,15 +51,6 @@ abstract class HudMixin {
 	private boolean glintclient$spyglass(boolean scoping) {
 		dev.glintclient.features.Zoom zoom = dev.glintclient.features.Zoom.get();
 		return scoping || zoom != null && zoom.spyglass();
-	}
-
-	/** Tab list: its key can switch the list on and off, and the list stays while it closes. */
-	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(
-			method = "extractTabList",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z"))
-	private boolean glintclient$tabListShown(boolean down) {
-		dev.glintclient.features.TabList tabList = dev.glintclient.features.TabList.get();
-		return tabList == null ? down : tabList.shown(down);
 	}
 
 	/**
@@ -86,7 +76,7 @@ abstract class HudMixin {
 	}
 
 	@Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
-	private void glintclient$hideCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+	private void glintclient$hideCrosshair(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		Crosshair crosshair = Crosshair.get();
 		if (crosshair != null && crosshair.hidden(Minecraft.getInstance())) {
 			ci.cancel();
@@ -105,9 +95,9 @@ abstract class HudMixin {
 			method = "extractCrosshair",
 			at = @At(
 					value = "INVOKE",
-					target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+					target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
 					ordinal = 0))
-	private void glintclient$drawCrosshair(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite,
+	private void glintclient$drawCrosshair(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite,
 			int x, int y, int width, int height, Operation<Void> original) {
 		Crosshair crosshair = Crosshair.get();
 		if (crosshair == null || !crosshair.draw(graphics, x, y)) {

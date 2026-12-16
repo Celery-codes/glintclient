@@ -1,6 +1,6 @@
 [package]
 name = "glint-core"
-version = "0.75.0"
+version = "0.76.0"
 edition = "2024"
 description = "Glint launcher logic: auth, metadata, install, Java, instances, launch. No UI dependency."
 

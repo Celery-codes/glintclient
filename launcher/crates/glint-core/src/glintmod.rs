@@ -483,7 +483,11 @@ mod tests {
         ] {
             assert_eq!(fits(json!(requirement), version), expected, "{requirement} on {version}");
         }
-        // What the mod declares today: any 26.3.x, nothing else.
+        // What a release's two builds declare, 26.4.x and 26.3.x: each version gets its own.
+        for (version, newer, older) in [("26.4", true, false), ("26.4.1", true, false), ("26.3", false, true)] {
+            assert_eq!(fits(json!("~26.4"), version), newer, "~26.4 on {version}");
+            assert_eq!(fits(json!("~26.3"), version), older, "~26.3 on {version}");
+        }
         for (version, expected) in [
             ("26.3", true),
             ("26.3.1", true),

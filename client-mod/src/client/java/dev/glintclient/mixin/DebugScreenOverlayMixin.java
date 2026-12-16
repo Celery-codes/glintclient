@@ -43,13 +43,11 @@ abstract class DebugScreenOverlayMixin {
 			written.again(displayer);
 			return;
 		}
-		written.what.clear();
-		written.to = displayer;
 		try {
-			original.call(entry, written, level, clientChunk, serverChunk);
+			original.call(entry, written.record(displayer), level, clientChunk, serverChunk);
 			written.tick = Tweaks.tick;
 		} finally {
-			written.to = null;
+			written.done();
 		}
 	}
 }

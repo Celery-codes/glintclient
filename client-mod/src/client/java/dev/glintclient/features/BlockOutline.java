@@ -8,7 +8,7 @@ import dev.glintclient.config.FloatSetting;
 import dev.glintclient.feature.Category;
 import dev.glintclient.feature.Feature;
 import dev.glintclient.theme.Theme;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
@@ -81,7 +81,7 @@ public final class BlockOutline extends Feature {
 	 * Called when the game is about to draw the outline of the block looked at. Returns
 	 * whether the game should still draw its own.
 	 */
-	public boolean draw(LevelRenderContext context, BlockOutlineRenderState state) {
+	public boolean draw(LevelSubmitContext context, BlockOutlineRenderState state) {
 		if (!isEnabled()) {
 			return true;
 		}

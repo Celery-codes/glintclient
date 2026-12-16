@@ -98,14 +98,14 @@ final class CapeBenchmark {
 		context.waitTicks(10);
 		int far = context.computeOnClient(minecraft -> GlintCapes.get().simulatedCapes());
 		context.takeScreenshot("cape-benchmark-distance-8");
-		// Looking away from the crowd: only the test player's own cape is drawn.
+		// Looking away from the crowd: the camera is behind the player, among the nearest of it, so a few are still in view.
 		context.runOnClient(minecraft -> minecraft.player.setYRot(minecraft.player.getYRot() + 180f));
 		setWavyDistance(32f);
 		context.waitTicks(10);
 		int behind = context.computeOnClient(minecraft -> GlintCapes.get().simulatedCapes());
 		context.runOnClient(minecraft -> minecraft.player.setYRot(minecraft.player.getYRot() - 180f));
 		line("simulated capes: " + near + " of " + CROWD + " in view within 32 blocks, " + far + " within 8 blocks, " + behind + " when facing away");
-		if (near != CROWD || far < 1 || far >= near || behind >= far) {
+		if (near != CROWD || far < 1 || far >= near || behind > near / 4) {
 			throw new AssertionError("Expected fewer capes to be simulated at a shorter distance and out of view: " + near + ", " + far + ", " + behind);
 		}
 	}

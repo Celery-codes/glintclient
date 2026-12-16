@@ -191,7 +191,7 @@ public final class TitleButton extends Button {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	protected void extractContents(GuiGraphicsExtractor graphics) {
 		// Greyed out exactly when the button it stands for is (Multiplayer, for a banned account).
 		active = target == null || target.active;
 		boolean pointed = active && isHovered();
@@ -203,7 +203,7 @@ public final class TitleButton extends Button {
 			return;
 		}
 		Canvas c = GlintTitle.canvas(graphics);
-		hover = c.approach(hover, active && isHoveredOrFocused() ? 1f : 0f, 18f);
+		hover = c.approach(hover, active && isHighlighted() ? 1f : 0f, 18f);
 		int x = getX();
 		int y = getY();
 		int w = getWidth();
@@ -224,7 +224,7 @@ public final class TitleButton extends Button {
 		switch (style) {
 			case ICON -> {
 				if (sprites != null) {
-					graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprites.get(active, isHoveredOrFocused()),
+					graphics.blitSprite(net.minecraft.client.gui.GuiPipeline.TEXTURED, sprites.get(active, isHighlighted()),
 							x + (w - spriteWidth) / 2, y + (h - spriteHeight) / 2, spriteWidth, spriteHeight);
 				} else {
 					c.icon(liveIcon != null ? liveIcon.get() : icon, x + (w - Icon.SIZE) / 2, y + (h - Icon.SIZE) / 2, text);

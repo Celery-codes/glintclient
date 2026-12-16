@@ -165,7 +165,7 @@ public final class GlintTitle {
 	private static void restore(Screen screen) {
 		Screens.getWidgets(screen).removeAll(buttons);
 		for (AbstractWidget widget : hidden) {
-			widget.visible = true;
+			widget.setVisible(true);
 		}
 		forget();
 	}
@@ -212,11 +212,11 @@ public final class GlintTitle {
 		AbstractButton options = null;
 		AbstractButton quit = null;
 		for (AbstractWidget widget : List.copyOf(widgets)) {
-			if (!widget.visible || widget instanceof PlainTextButton) {
+			if (!widget.isVisible() || widget instanceof PlainTextButton) {
 				// The copyright line stays where the game puts it.
 				continue;
 			}
-			widget.visible = false;
+			widget.setVisible(false);
 			hidden.add(widget);
 			if (widget instanceof AbstractButton button) {
 				switch (key(widget)) {
@@ -424,7 +424,7 @@ public final class GlintTitle {
 		describeMusic(glint);
 		// Everything the screen holds: Glint's buttons and the copyright line.
 		for (Renderable renderable : ((ScreenAccessor) screen).glint$renderables()) {
-			renderable.extractRenderState(graphics, mouseX, mouseY, partialTick);
+			renderable.extractRenderState(graphics);
 		}
 
 		c = canvas(graphics);
@@ -472,7 +472,7 @@ public final class GlintTitle {
 		}
 
 		// With the cursor (or the keyboard) on the figure: a rim around it, and what a click does.
-		boolean pointed = figureButton != null && figureButton.isHoveredOrFocused();
+		boolean pointed = figureButton != null && figureButton.isHighlighted();
 		figureGlow = c.approach(figureGlow, pointed ? 1f : 0f, 14f);
 		PlayerSkin worn = skin.get();
 		if (figureButton != null) {
@@ -486,7 +486,7 @@ public final class GlintTitle {
 					worn.body().texturePath(), 0.97f * figureHeight / 2.125f, -4f, BODY_TURN, -1.0625f,
 					figureX, figureY, figureX + figureWidth, figureY + figureHeight, Theme.ACCENT, Math.max(1f, 2f / c.pixels * 1.5f), figureGlow);
 		}
-		figure.extractRenderState(graphics, -1, -1, partialTick);
+		graphics.extractWithoutMouse(() -> figure.extractRenderState(graphics));
 		if (figureGlow > 0.01f) {
 			String hint = "Change skin and cape";
 			int hintWidth = c.font.width(hint) + 16;

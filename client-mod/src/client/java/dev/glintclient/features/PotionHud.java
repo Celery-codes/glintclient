@@ -16,7 +16,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
@@ -503,8 +503,8 @@ public final class PotionHud extends HudElement {
 			int time = faded(warn ? warnColor.get() : timeColor.get(), dim);
 			if (tiles) {
 				// The game's frame and icon, the time across the bottom and the level in the top right corner.
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, entry.ambient ? AMBIENT_TILE_SPRITE : TILE_SPRITE, x, y, TILE, TILE);
-				graphics.blitSprite(RenderPipelines.GUI_TEXTURED, entry.sprite, x + 3, y + 3, ICON, ICON, dim ? 0x59FFFFFF : 0xFFFFFFFF);
+				graphics.blitSprite(GuiPipeline.TEXTURED, entry.ambient ? AMBIENT_TILE_SPRITE : TILE_SPRITE, x, y, TILE, TILE);
+				graphics.blitSprite(GuiPipeline.TEXTURED, entry.sprite, x + 3, y + 3, ICON, ICON, dim ? 0x59FFFFFF : 0xFFFFFFFF);
 				if (times) {
 					graphics.text(font, entry.shortTime, x + 13 - entry.shortTimeWidth / 2, y + 14, time, shadow);
 				}
@@ -524,7 +524,7 @@ public final class PotionHud extends HudElement {
 			if (vertical) {
 				int textX = x;
 				if (icons) {
-					graphics.blitSprite(RenderPipelines.GUI_TEXTURED, entry.sprite, x, y, ICON, ICON, dim ? 0x59FFFFFF : 0xFFFFFFFF);
+					graphics.blitSprite(GuiPipeline.TEXTURED, entry.sprite, x, y, ICON, ICON, dim ? 0x59FFFFFF : 0xFFFFFFFF);
 					textX += ICON + ICON_GAP;
 				}
 				int textY = y + (entryHeight - textHeight) / 2;
@@ -539,7 +539,7 @@ public final class PotionHud extends HudElement {
 			} else {
 				int textY = y;
 				if (icons) {
-					graphics.blitSprite(RenderPipelines.GUI_TEXTURED, entry.sprite, x + (entryWidth - ICON) / 2, y, ICON, ICON, dim ? 0x59FFFFFF : 0xFFFFFFFF);
+					graphics.blitSprite(GuiPipeline.TEXTURED, entry.sprite, x + (entryWidth - ICON) / 2, y, ICON, ICON, dim ? 0x59FFFFFF : 0xFFFFFFFF);
 					textY += ICON + 2;
 				}
 				if (!entry.title.isEmpty()) {

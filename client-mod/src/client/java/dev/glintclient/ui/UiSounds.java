@@ -131,7 +131,7 @@ public final class UiSounds {
 		effect.playedAt = now;
 		// Squared, so the low end of the slider is usable; the launcher does the same.
 		float volume = settings().uiVolume.get() / 100f;
-		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(effect.event, pitch, volume * volume));
+		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(effect.event), pitch, volume * volume));
 	}
 
 	/** Said by a control while it handles a click: this click is a switch going on, a tab changing. */
@@ -161,7 +161,7 @@ public final class UiSounds {
 		if (on()) {
 			play(effect);
 		} else {
-			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 		}
 	}
 

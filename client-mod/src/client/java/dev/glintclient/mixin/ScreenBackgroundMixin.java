@@ -18,16 +18,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Screen.class)
 public abstract class ScreenBackgroundMixin {
 	@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-	private void glint$loadingBackdrop(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+	private void glint$loadingBackdrop(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		Object self = this;
-		if ((self instanceof ConnectScreen || self instanceof ProgressScreen) && GlintLoading.backdrop(graphics, mouseX, mouseY)) {
+		if ((self instanceof ConnectScreen || self instanceof ProgressScreen) && GlintLoading.backdrop(graphics, graphics.mouseX(), graphics.mouseY())) {
 			ci.cancel();
 		}
 	}
 
 	/** Glint's background on the screens it restyles: the pause menu's is in a mixin of its own. */
 	@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-	private void glint$skinBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+	private void glint$skinBackground(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (dev.glintclient.ui.title.ScreenSkin.background((Screen) (Object) this, graphics)) {
 			ci.cancel();
 		}
@@ -35,8 +35,8 @@ public abstract class ScreenBackgroundMixin {
 
 	/** Before a restyled screen draws its widgets: Glint's buttons stand in for the game's, and panels go behind the lists. */
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
-	private void glint$skinWidgets(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-		dev.glintclient.ui.title.ScreenSkin.before((Screen) (Object) this, graphics, mouseX, mouseY);
+	private void glint$skinWidgets(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		dev.glintclient.ui.title.ScreenSkin.before((Screen) (Object) this, graphics, graphics.mouseX(), graphics.mouseY());
 	}
 
 	@org.spongepowered.asm.mixin.Unique
@@ -44,12 +44,12 @@ public abstract class ScreenBackgroundMixin {
 
 	/** While a restyled list screen is drawn or built, its text is in Glint's typeface. */
 	@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
-	private void glint$drawStarts(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+	private void glint$drawStarts(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		glint$inScope = dev.glintclient.ui.title.ScreenSkin.enter((Screen) (Object) this);
 	}
 
 	@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("RETURN"))
-	private void glint$drawEnds(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+	private void glint$drawEnds(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (glint$inScope) {
 			glint$inScope = false;
 			dev.glintclient.ui.title.ScreenSkin.leave();

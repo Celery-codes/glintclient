@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.glintclient.GlintClient;
 import dev.glintclient.cosmetics.CapeService.Cape;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.glintclient.ui.PixelTexture;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -78,7 +78,7 @@ public final class CapeTextures {
 				NativeImage frame = new NativeImage(width, frameHeight, true);
 				strip.copyRect(frame, 0, index * frameHeight, 0, 0, width, frameHeight, false, false);
 				Identifier id = GlintClient.id("capes/" + cape.id() + "/" + index);
-				Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "glint cape " + cape.id() + " frame " + index, frame));
+				PixelTexture.register(id, new PixelTexture(() -> "glint cape " + cape.id() + " frame " + index, frame));
 				ids[index] = id;
 			}
 			return ids;

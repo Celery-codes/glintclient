@@ -11,7 +11,7 @@ import dev.glintclient.ui.title.Backgrounds;
 import dev.glintclient.ui.title.SmoothTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
@@ -90,7 +90,7 @@ final class SetupPreview {
 	static void release() {
 		Minecraft minecraft = Minecraft.getInstance();
 		for (Optional<Shot> shot : SHOTS.values()) {
-			shot.ifPresent(loaded -> minecraft.getTextureManager().release(loaded.texture));
+			shot.ifPresent(loaded -> PixelTexture.release(loaded.texture));
 		}
 		SHOTS.clear();
 	}
@@ -124,7 +124,7 @@ final class SetupPreview {
 				}
 			}
 			Identifier texture = GlintClient.id("setup/shot_" + made++);
-			minecraft.getTextureManager().register(texture, new SmoothTexture("glint setup preview", image));
+			PixelTexture.register(texture, new SmoothTexture("glint setup preview", image));
 			return new Shot(texture, width, height);
 		} catch (Throwable e) {
 			// No picture, then: the slide still has its settings.
@@ -166,7 +166,7 @@ final class SetupPreview {
 		float v = (shot.height - regionH) / 2f;
 		int left = x + Math.round(w * from);
 		int right = x + Math.round(w * to);
-		c.g.blit(RenderPipelines.GUI_TEXTURED, shot.texture, left, y, u + regionW * (left - x) / w, v, right - left, h,
+		c.g.blit(GuiPipeline.TEXTURED, shot.texture, left, y, u + regionW * (left - x) / w, v, right - left, h,
 				Math.round(regionW * (right - left) / w), Math.round(regionH), shot.width, shot.height, tint);
 	}
 

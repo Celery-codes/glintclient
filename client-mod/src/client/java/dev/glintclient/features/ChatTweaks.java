@@ -246,7 +246,7 @@ public final class ChatTweaks extends Feature {
 			case PLING -> ui(SoundEvents.NOTE_BLOCK_PLING, 1.5f);
 			case BELL -> ui(SoundEvents.NOTE_BLOCK_BELL, 1.5f);
 			case CHIME -> ui(SoundEvents.NOTE_BLOCK_CHIME, 1.2f);
-			case ORB -> SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1f);
+			case ORB -> ui(Holder.direct(SoundEvents.EXPERIENCE_ORB_PICKUP), 1f);
 		};
 		if (instance != null) {
 			minecraft.getSoundManager().play(instance);
@@ -254,7 +254,7 @@ public final class ChatTweaks extends Feature {
 	}
 
 	private static SimpleSoundInstance ui(Holder<SoundEvent> sound, float pitch) {
-		return SimpleSoundInstance.forUI(sound, pitch);
+		return SimpleSoundInstance.forUI(sound, pitch, 0.25f);
 	}
 
 	// ------------------------------------------------------- highlighting
@@ -343,7 +343,7 @@ public final class ChatTweaks extends Feature {
 	private static Component recolor(Component content, List<int[]> ranges, int color) {
 		MutableComponent out = Component.empty();
 		int[] offset = {0};
-		content.visit((style, text) -> {
+		content.visitWithoutResult((style, text) -> {
 			int start = 0;
 			while (start < text.length()) {
 				boolean marked = inRanges(ranges, offset[0] + start);

@@ -1,7 +1,7 @@
 # Glint Client (Fabric mod)
 
 The in-game half of Glint: HUD overlays, a menu, and a drag-and-drop HUD editor.
-Mod ID `glintclient`, for Minecraft 26.3 on Fabric.
+Mod ID `glintclient`, for Minecraft 26.4 on Fabric.
 
 ## Status
 
@@ -109,7 +109,7 @@ All three are Visual features, off by default, and change only what this client 
   `MultiPlayerGameMode.attack`; the player's own potion particles are skipped in
   `LivingEntity.tickEffects` in first person; block breaking particles are skipped in
   `ClientLevel`.
-- **Time** (`features/TimeChanger`): 26.3 keeps a clock per dimension. The count the
+- **Time** (`features/TimeChanger`): the game keeps a clock per dimension. The count the
   server sets is left alone; `ClientClockInstanceMixin` changes what `totalTicks()`
   answers to the day the server is on plus the time of day Glint is showing: a fixed
   time, the real local time, or server time at another speed. Changes glide the short
@@ -803,7 +803,7 @@ the time those are drawn, and an item resolved for the GUI in that time is eithe
 it has no foil or given no kind, which leaves it to the game's own render type. **Where
 the color lies on worn armor** (Armor section) chooses the pattern worn armor is
 painted from: the wide bands the game uses on items (the default, and the whole of
-what the Classic Glint resource pack changes on 26.3; with Color from set to The
+what the Classic Glint resource pack changes; with Color from set to The
 texture's own colors the result is the pack's), or the game's thin lines. A color too
 bright for the texture is brought down as a whole, never one part at a time, so a high
 Intensity spreads the full color over more of the pattern without shifting its hue.
@@ -819,7 +819,7 @@ the pause menu, under the Glint button, that opens its settings page directly (u
 eight). Pins are saved with Glint's settings as `pinned`: `card:<feature id>` or
 `mod:<mod id>`, in the order pinned.
 
-**How 26.3 draws the glint.** There is no separate glint pass for items any more: the
+**How the game draws the glint.** There is no separate glint pass for items any more: the
 item's own shader samples a second texture, `GlintSampler`, at `TextureMat * UV`, and
 adds its square to the item. Which texture and which matrix come from the render type
 (`RenderTypes.itemCutoutGlint(atlas)` and its relatives). Worn armor, shields and
@@ -992,7 +992,7 @@ again on the tab and note it was left on.
 
 Not built yet: CPS and ping HUDs; low
 fire. owo-config mods aren't
-read natively (owo-lib has no build for Minecraft 26.3 to work against); they open
+read natively (owo-lib has no build for Minecraft 26.4 to work against); they open
 their own screen.
 
 ### The Cosmetics page, and what it shares with the launcher

@@ -29,7 +29,7 @@ abstract class ChatScreenMixin {
 	private long glintclient$openedAt;
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
-	private void glintclient$beforeDraw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+	private void glintclient$beforeDraw(GuiGraphicsExtractor graphics, CallbackInfo ci) {
 		if (glintclient$openedAt == 0L) {
 			glintclient$openedAt = System.nanoTime();
 		}
@@ -37,8 +37,8 @@ abstract class ChatScreenMixin {
 	}
 
 	@Inject(method = "extractRenderState", at = @At("RETURN"))
-	private void glintclient$afterDraw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-		ChatOverlay.after(graphics, mouseX, mouseY);
+	private void glintclient$afterDraw(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		ChatOverlay.after(graphics, graphics.mouseX(), graphics.mouseY());
 	}
 
 	/** The copy buttons, right-click copy and Ctrl+click marking come before the game's own handling of a click. */

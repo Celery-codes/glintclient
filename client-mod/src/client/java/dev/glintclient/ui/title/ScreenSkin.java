@@ -21,6 +21,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlainTextButton;
+import net.minecraft.client.gui.components.ScaledWidgetSprites;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -251,8 +252,8 @@ public final class ScreenSkin {
 			}
 			if (kind == Kind.PAUSE && widget instanceof StringWidget) {
 				// "Game Menu": Glint writes it over its column.
-				if (widget.visible) {
-					widget.visible = false;
+				if (widget.isVisible()) {
+					widget.setVisible(false);
 					hiddenText.add(widget);
 				}
 				continue;
@@ -266,15 +267,15 @@ public final class ScreenSkin {
 			}
 			TitleButton standIn = standIns.get(button);
 			if (standIn == null) {
-				if (!button.visible) {
+				if (!button.isVisible()) {
 					// Hidden by the game itself.
 					continue;
 				}
 				String key = key(button);
-				if (button instanceof SpriteIconButton) {
-					SpriteIconButtonAccessor picture = (SpriteIconButtonAccessor) button;
+				if (pictureOnly(button)) {
+					ScaledWidgetSprites picture = ((SpriteIconButtonAccessor) button).glint$sprite();
 					standIn = new TitleButton(key, button.getMessage(), TitleButton.Style.ICON, Icon.WINDOW, button, pressed -> { })
-							.sprite(picture.glint$sprite(), picture.glint$spriteWidth(), picture.glint$spriteHeight());
+							.sprite(picture.sprites(), picture.width(), picture.height());
 				} else {
 					standIn = new TitleButton(key, button.getMessage(),
 							PRIMARY.contains(key) ? TitleButton.Style.PRIMARY : TitleButton.Style.PLAIN,
@@ -289,7 +290,7 @@ public final class ScreenSkin {
 				standIns.put(button, standIn);
 				widgets.add(standIn);
 			}
-			button.visible = false;
+			button.setVisible(false);
 			standIn.setMessage(button.getMessage());
 			if (kind != Kind.PAUSE) {
 				// Where the game put its button.
@@ -333,12 +334,12 @@ public final class ScreenSkin {
 	private void restore(Screen screen) {
 		List<AbstractWidget> widgets = Screens.getWidgets(screen);
 		for (Map.Entry<AbstractWidget, TitleButton> entry : standIns.entrySet()) {
-			entry.getKey().visible = true;
+			entry.getKey().setVisible(true);
 			widgets.remove(entry.getValue());
 		}
 		widgets.removeAll(own);
 		for (AbstractWidget text : hiddenText) {
-			text.visible = true;
+			text.setVisible(true);
 		}
 		for (Map.Entry<EditBox, int[]> entry : fields.entrySet()) {
 			int[] at = entry.getValue();
@@ -381,7 +382,7 @@ public final class ScreenSkin {
 			button.narrow(true);
 		}
 		for (AbstractWidget widget : Screens.getWidgets(screen)) {
-			if (widget instanceof AbstractSelectionList<?> list && list.visible) {
+			if (widget instanceof AbstractSelectionList<?> list && list.isVisible()) {
 				// As wide as the rows and the scroll bar beside them, not the whole window.
 				int left = Math.max(list.getX(), list.getRowLeft() - 6);
 				int right = Math.min(list.getRight(), list.getRowRight() + 14);
@@ -391,7 +392,7 @@ public final class ScreenSkin {
 		}
 		for (Map.Entry<EditBox, int[]> entry : fields.entrySet()) {
 			EditBox box = entry.getKey();
-			if (!box.visible) {
+			if (!box.isVisible()) {
 				continue;
 			}
 			int[] at = entry.getValue();
@@ -421,6 +422,12 @@ public final class ScreenSkin {
 	}
 
 	// ------------------------------------------------------------- pause menu
+
+	/** A small square button. The game's button for leaving can show a picture too, beside its name, and is not one. */
+	private static boolean pictureOnly(Object button) {
+		return button instanceof SpriteIconButton
+				&& ((SpriteIconButtonAccessor) button).glint$displayState() == SpriteIconButton.DisplayState.ICON_ONLY;
+	}
 
 	private static Icon pauseIcon(String key) {
 		return switch (key) {
@@ -660,14 +667,14 @@ public final class ScreenSkin {
 			if (!(widget instanceof TitleButton button) || button.target() == null || !standIns.containsValue(button)) {
 				continue;
 			}
-			button.visible = true;
+			button.setVisible(true);
 			button.narrow(false);
 			button.quiet(false);
 			button.grouped(false);
 			button.bare(!icons);
-			if (button.target() instanceof SpriteIconButton) {
+			if (pictureOnly(button.target())) {
 				small.add(button);
-				button.visible = extras;
+				button.setVisible(extras);
 			} else if (LEAVE.contains(button.key)) {
 				leave = button;
 			} else if (button.key.equals("menu.returnToGame")) {
@@ -677,7 +684,7 @@ public final class ScreenSkin {
 				column.add(button);
 			} else {
 				lesser.add(button);
-				button.visible = extras;
+				button.setVisible(extras);
 				if (extras) {
 					column.add(button);
 				}
@@ -693,7 +700,7 @@ public final class ScreenSkin {
 		}
 		if (!showPins) {
 			for (TitleButton pin : pins) {
-				pin.visible = false;
+				pin.setVisible(false);
 			}
 		}
 
@@ -789,7 +796,7 @@ public final class ScreenSkin {
 			pinY += 13;
 			for (TitleButton pin : pins) {
 				boolean fits = pinY + 20 <= height - 8;
-				pin.visible = fits;
+				pin.setVisible(fits);
 				place(pin, right - pinWidth - slide, pinY, pinWidth, 20);
 				pinY += 23;
 			}
@@ -813,7 +820,7 @@ public final class ScreenSkin {
 		List<TitleButton> all = new ArrayList<>(skin.standIns.values());
 		all.addAll(skin.own);
 		for (TitleButton button : all) {
-			if (button.key.equals(key) && button.visible) {
+			if (button.key.equals(key) && button.isVisible()) {
 				return new int[] {button.getX(), button.getY(), button.getWidth(), button.getHeight()};
 			}
 		}

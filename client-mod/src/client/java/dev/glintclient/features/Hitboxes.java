@@ -12,7 +12,7 @@ import dev.glintclient.feature.Category;
 import dev.glintclient.feature.Feature;
 import dev.glintclient.ui.Icon;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
@@ -350,7 +350,7 @@ public final class Hitboxes extends Feature {
 	}
 
 	/** Hand this frame's boxes to the game to draw, as one piece of geometry for lines and one for fills. */
-	public void submit(LevelRenderContext context) {
+	public void submit(LevelSubmitContext context) {
 		if (lines == 0) {
 			return;
 		}

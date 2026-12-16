@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin({LevelLoadingScreen.class, GenericMessageScreen.class})
 public abstract class LevelLoadingScreenMixin {
 	@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
-	private void glint$loadingBackdrop(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-		if (GlintLoading.backdrop(graphics, mouseX, mouseY)) {
+	private void glint$loadingBackdrop(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (GlintLoading.backdrop(graphics, graphics.mouseX(), graphics.mouseY())) {
 			ci.cancel();
 		}
 	}

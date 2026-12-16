@@ -759,10 +759,10 @@ public final class SetupScreen extends Screen implements RowHost {
 	// ---------------------------------------------------------------- drawing
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		if (minecraft.level != null) {
 			// Run again from a world: the game behind it, blurred as behind any screen.
-			super.extractBackground(graphics, mouseX, mouseY, partialTick);
+			super.extractBackground(graphics);
 			graphics.fill(0, 0, width, height, 0x9C080B12);
 			return;
 		}
@@ -783,7 +783,9 @@ public final class SetupScreen extends Screen implements RowHost {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		long now = System.nanoTime();
 		Canvas c = canvas;
 		c.dt = lastFrame == 0 ? 0f : Math.min(0.05f, (now - lastFrame) / 1_000_000_000f);

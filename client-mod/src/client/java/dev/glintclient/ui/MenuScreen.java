@@ -1052,14 +1052,14 @@ public final class MenuScreen extends Screen implements RowHost {
 	// ---------------------------------------------------------------- drawing
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		if (editor != null) {
 			if (minecraft.level != null) {
 				// Editing the HUD in a world: dim only slightly and don't blur, so elements
 				// can be placed against the real game view.
 				graphics.fill(0, 0, width, height, 0x55000000);
 			} else {
-				super.extractBackground(graphics, mouseX, mouseY, partialTick);
+				super.extractBackground(graphics);
 			}
 			return;
 		}
@@ -1068,15 +1068,13 @@ public final class MenuScreen extends Screen implements RowHost {
 		// same for its own overlays.
 		boolean blurredAlready = false;
 		if (parent != null) {
-			parent.extractBackground(graphics, -1, -1, partialTick);
-			graphics.nextStratum();
-			parent.extractRenderState(graphics, -1, -1, partialTick);
+			extractBackgroundScreen(graphics, parent);
 			graphics.nextStratum();
 			// The game's ordinary screens blur what is behind them; the two Glint opens over most don't.
 			blurredAlready = !(parent instanceof net.minecraft.client.gui.screens.PauseScreen
 					|| parent instanceof net.minecraft.client.gui.screens.TitleScreen);
 		} else if (minecraft.level == null) {
-			super.extractBackground(graphics, mouseX, mouseY, partialTick);
+			super.extractBackground(graphics);
 			blurredAlready = true;
 		}
 		if (GlintLook.current() == Theme.Look.GLASS && !blurredAlready && minecraft.options.getMenuBackgroundBlurriness() >= 1f) {
@@ -1094,14 +1092,16 @@ public final class MenuScreen extends Screen implements RowHost {
 	public static int drawFrames;
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		long timed = System.nanoTime();
 		// The menu's own colors, for as long as it is drawing. The HUD editor shows the HUD, which keeps its own.
 		if (editor == null) {
 			Theme.enter(GlintLook.current());
 		}
 		try {
-			drawMenu(graphics, mouseX, mouseY, partialTick);
+			drawMenu(graphics, mouseX, mouseY);
 		} finally {
 			Theme.leave();
 			drawNanos += System.nanoTime() - timed;
@@ -1109,7 +1109,7 @@ public final class MenuScreen extends Screen implements RowHost {
 		}
 	}
 
-	private void drawMenu(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	private void drawMenu(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		long now = System.nanoTime();
 		Canvas c = canvas;
 		c.dt = lastFrame == 0 ? 0f : Math.min(0.05f, (now - lastFrame) / 1_000_000_000f);
@@ -1237,7 +1237,7 @@ public final class MenuScreen extends Screen implements RowHost {
 		}
 		c.icon(Icon.SEARCH, searchX + 6, searchY + 3, searching ? Theme.ACCENT : Theme.MUTED);
 		search.setTextColor(Theme.TEXT);
-		search.extractRenderState(graphics, c.mouseX, c.mouseY, partialTick);
+		search.extractRenderState(graphics);
 
 		// The capes to choose from arrive from the service after the page is first built.
 		if (showingCapes() && pressed == null && capesRevision != GlintCapes.get().listRevision()) {

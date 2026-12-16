@@ -22,8 +22,8 @@ public abstract class TitleScreenMixin {
 	}
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-	private void glint$draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-		if (GlintTitle.draw((Screen) (Object) this, graphics, mouseX, mouseY, partialTick)) {
+	private void glint$draw(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		if (GlintTitle.draw((Screen) (Object) this, graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks())) {
 			ci.cancel();
 		}
 	}

@@ -1,5 +1,6 @@
 package dev.glintclient.ui.title;
 
+import dev.glintclient.ui.PixelTexture;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.glintclient.GlintClient;
@@ -12,7 +13,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -211,7 +212,7 @@ public final class ScreenshotsScreen extends Screen {
 		}
 		Identifier thumb = thumbs.remove(file);
 		if (thumb != null) {
-			minecraft.getTextureManager().release(thumb);
+			PixelTexture.release(thumb);
 		}
 		files.remove(viewing);
 		view(files.isEmpty() ? -1 : Math.min(viewing, files.size() - 1));
@@ -250,7 +251,7 @@ public final class ScreenshotsScreen extends Screen {
 			}
 			Identifier id = GlintClient.id("screenshots/thumb_" + textures++);
 			sizes.put(file, new int[] {small.getWidth(), small.getHeight()});
-			minecraft.getTextureManager().register(id, new SmoothTexture("glint screenshot", small));
+			PixelTexture.register(id, new SmoothTexture("glint screenshot", small));
 			thumbs.put(file, id);
 		}, minecraft);
 	}
@@ -280,14 +281,14 @@ public final class ScreenshotsScreen extends Screen {
 			}
 			large = GlintClient.id("screenshots/large_" + textures++);
 			largePixels = image;
-			minecraft.getTextureManager().register(large, new SmoothTexture("glint screenshot", image));
+			PixelTexture.register(large, new SmoothTexture("glint screenshot", image));
 		}, minecraft);
 	}
 
 	private void releaseLarge() {
 		if (large != null) {
 			// Releasing the texture closes its picture too.
-			minecraft.getTextureManager().release(large);
+			PixelTexture.release(large);
 			large = null;
 			largePixels = null;
 		}
@@ -297,7 +298,7 @@ public final class ScreenshotsScreen extends Screen {
 	public void removed() {
 		releaseLarge();
 		for (Identifier id : thumbs.values()) {
-			minecraft.getTextureManager().release(id);
+			PixelTexture.release(id);
 		}
 		thumbs.clear();
 	}
@@ -305,7 +306,7 @@ public final class ScreenshotsScreen extends Screen {
 	// ---------------------------------------------------------------- drawing
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		if (!Backgrounds.draw(graphics, width, height, 0f, 0f, 0xFF4A4E58)) {
 			graphics.fillGradient(0, 0, width, height, Theme.BG, Theme.SURFACE);
 		}
@@ -317,7 +318,7 @@ public final class ScreenshotsScreen extends Screen {
 		graphics.pose().pushMatrix();
 		graphics.pose().translate(x + (w - imageWidth * scale) / 2f, y + (h - imageHeight * scale) / 2f);
 		graphics.pose().scale(scale, scale);
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0f, 0f, imageWidth, imageHeight, imageWidth, imageHeight, 0xFFFFFFFF);
+		graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, 0f, 0f, imageWidth, imageHeight, imageWidth, imageHeight, 0xFFFFFFFF);
 		graphics.pose().popMatrix();
 	}
 
@@ -333,7 +334,9 @@ public final class ScreenshotsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		Canvas c = GlintTitle.canvas(graphics);
 		c.dt = GlintTitle.frame();
 		c.round(px, py, pw, ph, 2, Theme.withAlpha(Theme.BG, 0xF2));
@@ -385,7 +388,7 @@ public final class ScreenshotsScreen extends Screen {
 				c.textRight(notice, px + pw - 12, py + 11, Theme.ACCENT);
 			}
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	// ------------------------------------------------------------------ input

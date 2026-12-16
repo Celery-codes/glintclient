@@ -278,10 +278,10 @@ public final class GlintClient implements ClientModInitializer {
 				data instanceof dev.glintclient.features.MapPreviews.MapTooltip map ? dev.glintclient.features.MapPreviews.get().component(map) : null);
 
 		HudManager hud = new HudManager(features);
-		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("hud"), (graphics, tick) -> {
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("hud"), graphics -> {
 			CapeProfiler.frame();
 			dev.glintclient.perf.FrameMeter.frame();
-			hud.extract(graphics, tick);
+			hud.extract(graphics, graphics.deltaTracker());
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);

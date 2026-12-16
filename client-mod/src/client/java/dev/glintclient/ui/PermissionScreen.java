@@ -68,8 +68,8 @@ public final class PermissionScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		int middle = width / 2;
 		int top = height / 2 - 46;
 		graphics.centeredText(font, "Allow freecam and autoclicker on " + server + "?", middle, top, 0xFFFFFFFF);

@@ -419,9 +419,9 @@ public final class GlintCapes extends Feature {
 		// The way the player's back faces.
 		double backX = Mth.sin(yaw);
 		double backZ = -Mth.cos(yaw);
-		motion.lean = Mth.clamp((float) (trailX * backX + trailZ * backZ) * 100f, 0f, 150f);
-		motion.side = Mth.clamp((float) (trailX * backZ - trailZ * backX) * 100f, -40f, 40f);
-		motion.flap = Mth.clamp((float) trailY * 10f, -6f, 32f)
+		motion.lean = Math.clamp((float) (trailX * backX + trailZ * backZ) * 100f, 0f, 150f);
+		motion.side = Math.clamp((float) (trailX * backZ - trailZ * backX) * 100f, -40f, 40f);
+		motion.flap = Math.clamp((float) trailY * 10f, -6f, 32f)
 				+ Mth.sin(avatar.getInterpolatedWalkDistance(1f) * 6f) * 32f * avatar.getInterpolatedBob(1f);
 		motion.turn = Mth.wrapDegrees(player.yBodyRot - player.yBodyRotO);
 		double movedX = player.getX() - player.xo;

@@ -3,7 +3,6 @@ package dev.glintclient.ui;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.glintclient.GlintClient;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /** Every {@link Icon} side by side in one small white texture, tinted when drawn. */
@@ -32,7 +31,7 @@ final class IconAtlas {
 				}
 			}
 		}
-		Minecraft.getInstance().getTextureManager().register(TEXTURE, new DynamicTexture(() -> "glint icons", image));
+		PixelTexture.register(TEXTURE, new PixelTexture(() -> "glint icons", image));
 	}
 
 	private static final java.util.Map<Integer, Identifier> SMOOTH = new java.util.HashMap<>();
@@ -131,7 +130,7 @@ final class IconAtlas {
 			}
 		}
 		texture = GlintClient.id("ui/icons_smooth_" + side);
-		Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(() -> "glint smooth icons", image));
+		PixelTexture.register(texture, new PixelTexture(() -> "glint smooth icons", image));
 		SMOOTH.put(side, texture);
 		return texture;
 	}

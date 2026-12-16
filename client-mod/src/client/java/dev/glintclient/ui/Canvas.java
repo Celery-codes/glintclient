@@ -3,7 +3,7 @@ package dev.glintclient.ui;
 import dev.glintclient.theme.Theme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -222,13 +222,13 @@ public final class Canvas {
 			int side = Math.max(Icon.SIZE, Math.round(Icon.SIZE * pixels));
 			g.pose().pushMatrix();
 			g.pose().scale(1f / pixels, 1f / pixels);
-			g.blit(RenderPipelines.GUI_TEXTURED, IconAtlas.smooth(side), Math.round(x * pixels), Math.round(y * pixels),
+			g.blit(GuiPipeline.TEXTURED, IconAtlas.smooth(side), Math.round(x * pixels), Math.round(y * pixels),
 					(float) (icon.ordinal() * side), 0f, side, side, side * Icon.values().length, side, c);
 			g.pose().popMatrix();
 			return;
 		}
 		IconAtlas.ensure();
-		g.blit(RenderPipelines.GUI_TEXTURED, IconAtlas.TEXTURE, x, y, icon.ordinal() * Icon.SIZE, 0,
+		g.blit(GuiPipeline.TEXTURED, IconAtlas.TEXTURE, x, y, icon.ordinal() * Icon.SIZE, 0,
 				Icon.SIZE, Icon.SIZE, IconAtlas.WIDTH, IconAtlas.HEIGHT, c);
 	}
 
@@ -236,7 +236,7 @@ public final class Canvas {
 	public void image(Identifier texture, int x, int y, int size, int textureSize) {
 		int c = faded(0xFFFFFFFF);
 		if (c >>> 24 != 0) {
-			g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0f, 0f, size, size, textureSize, textureSize, textureSize, textureSize, c);
+			g.blit(GuiPipeline.TEXTURED, texture, x, y, 0f, 0f, size, size, textureSize, textureSize, textureSize, textureSize, c);
 		}
 	}
 
@@ -244,7 +244,7 @@ public final class Canvas {
 	public void imageRegion(Identifier texture, int x, int y, int w, int h, int u, int v, int regionW, int regionH, int textureW, int textureH) {
 		int c = faded(0xFFFFFFFF);
 		if (c >>> 24 != 0) {
-			g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, w, h, regionW, regionH, textureW, textureH, c);
+			g.blit(GuiPipeline.TEXTURED, texture, x, y, u, v, w, h, regionW, regionH, textureW, textureH, c);
 		}
 	}
 

@@ -16,7 +16,7 @@ import dev.glintclient.ui.Icon;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -317,7 +317,7 @@ public final class TntTimer extends HudElement {
 		beepIn = Speed.beepGap(share);
 		beeps++;
 		// Higher as it gets closer.
-		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT.value(), 1f + (1f - share), soundVolume.get() / 100f));
+		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT, 1f + (1f - share), soundVolume.get() / 100f));
 	}
 
 	// ------------------------------------------------------------ the frame
@@ -353,7 +353,7 @@ public final class TntTimer extends HudElement {
 	}
 
 	/** Hand this frame's countdowns and outlines to the game to draw. */
-	public void submit(LevelRenderContext context) {
+	public void submit(LevelSubmitContext context) {
 		if (!frameReady) {
 			return;
 		}

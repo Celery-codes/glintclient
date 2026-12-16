@@ -1,7 +1,7 @@
 package dev.glintclient.mixin;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.rendertype.LayeringTransform;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
@@ -9,15 +9,14 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.Map;
+import java.util.function.Function;
 
 /** Everything a render type's setup holds, so the enchant glint can make the same setup with another glint texture. */
 @Mixin(RenderSetup.class)
 public interface RenderSetupAccessor {
-	@Accessor("pipeline")
-	RenderPipeline glintclient$pipeline();
-
-	@Accessor("oitPipelineSet")
-	OitPipelineSet glintclient$oitPipelineSet();
+	/** The pipeline for each stage of see-through drawing, and for none of them (null). */
+	@Accessor("pipelineProvider")
+	Function<OitStage, RenderPipeline> glintclient$pipelineProvider();
 
 	/** By sampler name. The values are the game's texture bindings, see {@link TextureBindingAccessor}. */
 	@Accessor("textures")

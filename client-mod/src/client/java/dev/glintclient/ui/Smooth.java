@@ -9,8 +9,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.font.glyphs.EffectGlyph;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 
@@ -192,7 +191,7 @@ public final class Smooth {
 				}
 			}
 			texture = GlintClient.id("ui/round/" + radius + "_" + thickness);
-			Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(() -> "glint corner", image));
+			PixelTexture.register(texture, new PixelTexture(() -> "glint corner", image));
 			CORNERS.put(key, texture);
 		}
 		return texture;
@@ -230,13 +229,13 @@ public final class Smooth {
 				}
 			}
 			texture = GlintClient.id("ui/mark_" + side);
-			Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(() -> "glint mark", image));
+			PixelTexture.register(texture, new PixelTexture(() -> "glint mark", image));
 			MARKS.put(side, texture);
 		}
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
 		g.pose().scale(1f / pixels, 1f / pixels);
-		g.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0f, 0f, side, side, side, side, color);
+		g.blit(GuiPipeline.TEXTURED, texture, 0, 0, 0f, 0f, side, side, side, side, color);
 		g.pose().popMatrix();
 	}
 
@@ -368,12 +367,12 @@ public final class Smooth {
 				}
 			}
 			texture = GlintClient.id("ui/wordmark_" + cap);
-			Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(() -> "glint wordmark", image));
+			PixelTexture.register(texture, new PixelTexture(() -> "glint wordmark", image));
 			WORDMARKS.put(cap, texture);
 		}
 		g.pose().pushMatrix();
 		g.pose().scale(1f / pixels, 1f / pixels);
-		g.blit(RenderPipelines.GUI_TEXTURED, texture, Math.round(x * pixels) - 1, Math.round(capTop * pixels) + Math.round(wordmarkBox[1] * cap) - 1,
+		g.blit(GuiPipeline.TEXTURED, texture, Math.round(x * pixels) - 1, Math.round(capTop * pixels) + Math.round(wordmarkBox[1] * cap) - 1,
 				0f, 0f, width, height, width, height, color);
 		g.pose().popMatrix();
 		return true;
@@ -436,7 +435,7 @@ public final class Smooth {
 			pendingRadius = r;
 			pendingLine = t;
 			try {
-				g.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0f, 0f, right - left, bottom - top, 1, 1, color);
+				g.blit(GuiPipeline.TEXTURED, texture, left, top, 0f, 0f, right - left, bottom - top, 1, 1, color);
 			} finally {
 				pendingRadius = 0;
 			}

@@ -226,7 +226,7 @@ public final class Freecam extends TextHudElement {
 	/** The mouse moved: the camera turns, the player doesn't. */
 	public void turn(double dx, double dy) {
 		yaw += (float) dx * TURN;
-		pitch = Mth.clamp(pitch + (float) dy * TURN, -90f, 90f);
+		pitch = Math.clamp(pitch + (float) dy * TURN, -90f, 90f);
 	}
 
 	/** The scroll wheel changes the fly speed. */

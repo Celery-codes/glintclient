@@ -11,7 +11,7 @@ import dev.glintclient.GlintClient;
 import dev.glintclient.mixin.SkinTextureDownloaderInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import dev.glintclient.ui.PixelTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
@@ -284,7 +284,7 @@ public final class Skins {
 			NativeImage image = SkinTextureDownloaderInvoker.glint$process(NativeImage.read(Files.readAllBytes(folder.resolve(skin.id() + ".png"))), skin.name());
 			if (image != null) {
 				id = GlintClient.id("skins/" + skin.id());
-				Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "glint saved skin " + skin.id(), image));
+				PixelTexture.register(id, new PixelTexture(() -> "glint saved skin " + skin.id(), image));
 			}
 		} catch (IOException | RuntimeException e) {
 			GlintClient.LOG.warn("Couldn't read the saved skin {}", skin.id(), e);
@@ -436,7 +436,7 @@ public final class Skins {
 			try {
 				NativeImage image = NativeImage.read(png);
 				id = GlintClient.id("minecraft_capes/" + cape.id().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_"));
-				Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "glint minecraft cape " + cape.id(), image));
+				PixelTexture.register(id, new PixelTexture(() -> "glint minecraft cape " + cape.id(), image));
 			} catch (IOException | RuntimeException e) {
 				GlintClient.LOG.warn("Couldn't read the picture of the {} cape", cape.alias(), e);
 			}

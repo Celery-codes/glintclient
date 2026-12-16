@@ -287,13 +287,15 @@ public final class NotesScreen extends Screen {
 	// ------------------------------------------------------------- drawing
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		// A light veil only: the game behind stays in view, and is not blurred.
 		graphics.fill(0, 0, width, height, 0x50000000);
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		this.mouseX = mouseX;
 		this.mouseY = mouseY;
 		hits.clear();
@@ -319,7 +321,7 @@ public final class NotesScreen extends Screen {
 			case CRAFTING -> drawCrafting(graphics);
 			default -> drawNotes(graphics);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 		// Over the text boxes, which the line above drew.
 		drawPopups(graphics);
 		lastHits.clear();

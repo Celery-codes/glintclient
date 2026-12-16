@@ -1,7 +1,7 @@
 package dev.glintclient.mixin;
 
+import net.minecraft.client.gui.components.ScaledWidgetSprites;
 import net.minecraft.client.gui.components.SpriteIconButton;
-import net.minecraft.client.gui.components.WidgetSprites;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
@@ -9,11 +9,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(SpriteIconButton.class)
 public interface SpriteIconButtonAccessor {
 	@Accessor("sprite")
-	WidgetSprites glint$sprite();
+	ScaledWidgetSprites glint$sprite();
 
-	@Accessor("spriteWidth")
-	int glint$spriteWidth();
-
-	@Accessor("spriteHeight")
-	int glint$spriteHeight();
+	/** Not every button with a picture is a square one: quitting and disconnecting are ordinary buttons that can show one. */
+	@Accessor("displayState")
+	SpriteIconButton.DisplayState glint$displayState();
 }

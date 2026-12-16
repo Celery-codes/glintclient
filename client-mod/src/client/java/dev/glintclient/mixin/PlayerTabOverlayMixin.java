@@ -33,7 +33,7 @@ import java.util.List;
  */
 @Mixin(PlayerTabOverlay.class)
 abstract class PlayerTabOverlayMixin {
-	private static final String DRAW = "extractRenderState";
+	private static final String DRAW = "extractContents";
 	private static final String FILL = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V";
 	private static final String LINE_TEXT = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)V";
 	private static final String TEXT = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V";
@@ -46,6 +46,15 @@ abstract class PlayerTabOverlayMixin {
 	private List<PlayerInfo> glintclient$players(List<PlayerInfo> players) {
 		TabList tabList = TabList.get();
 		return tabList == null ? players : tabList.players(players, minecraft);
+	}
+
+	/** Tab list: its key can switch the list on and off, and the list stays while it closes. */
+	@ModifyExpressionValue(
+			method = "extractRenderState",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z"))
+	private boolean glintclient$tabListShown(boolean down) {
+		TabList tabList = TabList.get();
+		return tabList == null ? down : tabList.shown(down);
 	}
 
 	@WrapMethod(method = DRAW)

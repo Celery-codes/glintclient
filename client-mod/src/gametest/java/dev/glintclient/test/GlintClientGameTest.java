@@ -47,6 +47,12 @@ public class GlintClientGameTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		this.context = context;
 		Path config = FabricLoader.getInstance().getConfigDir().resolve("glintclient.json");
+		// GLINT_TEST_ONLY=mixins loads every class Glint hooks into, so after a Minecraft update all the broken hooks are in one log.
+		if ("mixins".equals(System.getenv("GLINT_TEST_ONLY"))) {
+			org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit();
+			context.setScreen(() -> new net.minecraft.client.gui.screens.TitleScreen());
+			return;
+		}
 		// GLINT_TEST_ONLY=pack isn't a test: it measures the game with whatever mods are loaded.
 		if ("pack".equals(System.getenv("GLINT_TEST_ONLY"))) {
 			new PackBenchmark(context).run();
@@ -247,6 +253,7 @@ public class GlintClientGameTest implements FabricClientGameTest {
 		moveCursor(figure[0] + figure[2] / 2, figure[1] + figure[3] / 2);
 		context.waitTicks(20);
 		context.takeScreenshot("00h-title-skin-pointed-at");
+		downloadedSkinOutline();
 
 		panels();
 
@@ -3875,6 +3882,28 @@ public class GlintClientGameTest implements FabricClientGameTest {
 		return context.computeOnClient(minecraft -> ((MotionBlur) feature("motion-blur")).ranThisFrame());
 	}
 
+	/** The outline works for a skin the game downloaded, which is what a signed-in player has and the test's player doesn't. */
+	private void downloadedSkinOutline() {
+		net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.fromNamespaceAndPath("glintclient-test", "skins/downloaded");
+		Path file = FabricLoader.getInstance().getGameDir().resolve("downloaded-skin");
+		// Found where the game would have saved it, so nothing is fetched.
+		var loading = context.computeOnClient(minecraft -> {
+			try (var in = minecraft.getResourceManager().open(
+					net.minecraft.resources.Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png"))) {
+				Files.write(file, in.readAllBytes());
+			} catch (java.io.IOException e) {
+				throw new AssertionError("couldn't write a skin to load", e);
+			}
+			return new net.minecraft.client.renderer.texture.SkinTextureDownloader(java.net.Proxy.NO_PROXY, minecraft.getTextureManager(), minecraft)
+					.downloadAndRegisterSkin(id, file, "http://localhost/skin", true);
+		});
+		for (int i = 0; i < 100 && !loading.isDone(); i++) {
+			context.waitTicks(1);
+		}
+		check(loading.isDone() && !loading.isCompletedExceptionally(), "a saved skin loads the way a downloaded one does");
+		check(context.computeOnClient(minecraft -> dev.glintclient.ui.title.Silhouette.readable(id)), "and the title screen can outline it");
+	}
+
 	/**
 	 * Motion blur: the effect loads and runs while switched on, smears a turning view,
 	 * leaves the HUD sharp, and is gone from the frame when switched off.
@@ -3939,6 +3968,13 @@ public class GlintClientGameTest implements FabricClientGameTest {
 		blurTurnPerFrame = 3f;
 		context.waitTicks(4);
 		context.takeScreenshot("132-motion-blur-turning");
+		// With improved fog (the game's default) the sky is drawn after the terrain, without it before.
+		context.runOnClient(minecraft -> minecraft.options.improvedFog().set(false));
+		context.waitTicks(10);
+		check(blurApplied(), "it runs without improved fog too");
+		context.takeScreenshot("132b-motion-blur-turning-old-fog");
+		context.runOnClient(minecraft -> minecraft.options.improvedFog().set(true));
+		context.waitTicks(10);
 		set(blur, "strength", 30f);
 		context.waitTicks(4);
 		context.takeScreenshot("133-motion-blur-light-turning");
@@ -5446,7 +5482,7 @@ public class GlintClientGameTest implements FabricClientGameTest {
 		check(newest.matches("\\[\\d\\d:\\d\\d\\] <Steve> I found diamonds here"), "the time goes in front, got " + newest);
 		check(context.computeOnClient(minecraft -> {
 			int[] colored = {0};
-			chat(minecraft).get(0).content().visit((style, text) -> {
+			chat(minecraft).get(0).content().visitWithoutResult((style, text) -> {
 				if (text.equals("diamonds") && style.getColor() != null && style.getColor().getValue() == 0xF2C14E) {
 					colored[0]++;
 				}
@@ -5465,7 +5501,7 @@ public class GlintClientGameTest implements FabricClientGameTest {
 		say("<" + me + "> I also found diamonds");
 		check(context.computeOnClient(minecraft -> {
 			int[] colored = {0, 0};
-			chat(minecraft).get(0).content().visit((style, text) -> {
+			chat(minecraft).get(0).content().visitWithoutResult((style, text) -> {
 				int color = style.getColor() == null ? -1 : style.getColor().getValue();
 				if (text.equals(me) && color == 0x55C8FF) {
 					colored[0]++;

@@ -26,7 +26,7 @@ abstract class GuiGraphicsExtractorMixin {
 	 * For any other picture this is one field read.
 	 */
 	@ModifyArg(
-			method = "innerBlit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/textures/GpuTextureView;"
+			method = "innerBlit(Lnet/minecraft/client/gui/GuiPipeline;Lcom/mojang/renderpearl/api/textures/GpuTextureView;"
 					+ "Lcom/mojang/renderpearl/api/textures/GpuSampler;IIIIFFFFI)V",
 			at = @At(
 					value = "INVOKE",
